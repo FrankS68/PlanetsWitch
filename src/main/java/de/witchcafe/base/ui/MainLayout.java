@@ -57,14 +57,15 @@ public final class MainLayout extends AppLayout {
             setContent(routeContent);
             return;
         }
+        // first: setContent removes the old content from its parent, which would be the split
+        if (getContent() != split) {
+            setContent(split);
+        }
         if (routeContent != null) {
             split.addToPrimary(routeContent);
         }
         if (analysisTabs.getParent().orElse(null) != split) {
             split.addToSecondary(analysisTabs);
-        }
-        if (getContent() != split) {
-            setContent(split);
         }
     }
 
