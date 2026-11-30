@@ -29,7 +29,11 @@ import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 
+import com.vaadin.flow.spring.annotation.SpringComponent;
+import com.vaadin.flow.spring.annotation.UIScope;
+
 import de.witchcafe.base.ui.component.ViewToolbar;
+import de.witchcafe.planets.GameAnalysisService;
 import de.witchcafe.planets.SavedSearch;
 import de.witchcafe.planets.SavedSearchService;
 import de.witchcafe.planets.ui.GraphFilter.Condition;
@@ -41,6 +45,9 @@ import de.witchcafe.planets.ui.GraphFilter.Operator;
 // a classic script, not bundled: Vite wraps the UMD build as CommonJS module, so the production
 // bundle never sets window.NeoVis ("NeoVis is not defined")
 @JavaScript("context://neovis/neovis.js")
+// one instance per browser tab: navigating away and back keeps the graph as it was
+@SpringComponent
+@UIScope
 public class GraphView extends VerticalLayout implements BeforeEnterObserver {
 
 	/**
@@ -69,6 +76,11 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
 	private final DatePicker gamesSince = new DatePicker();
 	/** true while the top officers start view is the base of the graph (opened without ?player=) */
 	private boolean showStartView;
+	/** false until the graph was drawn once; afterwards an attach only puts the drawn graph back */
+	private boolean drawn;
+
+	private final AnalysisTabs analysisTabs;
+	private final GameAnalysisService analysisService;
 
 	private final SavedSearchService savedSearchService;
 	private final Neo4jClient neo4jClient;
@@ -79,12 +91,16 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
     public GraphView(
     		SavedSearchService savedSearchService,
     		Neo4jClient neo4jClient,
+    		AnalysisTabs analysisTabs,
+    		GameAnalysisService analysisService,
     		// the browser connects itself, so in docker it needs the host's address, not the service name
     		@Value("${planetswitch.graph.neo4j-uri:${spring.neo4j.uri}}") String neo4jUri,
     		@Value("${spring.neo4j.authentication.username}") String neo4jUser,
     		@Value("${spring.neo4j.authentication.password:}") String neo4jPassword) {
         this.savedSearchService = savedSearchService;
         this.neo4jClient = neo4jClient;
+        this.analysisTabs = analysisTabs;
+        this.analysisService = analysisService;
         this.neo4jUri = neo4jUri;
         this.neo4jUser = neo4jUser;
         this.neo4jPassword = neo4jPassword;
@@ -257,26 +273,53 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
      */
     @Override
     public void beforeEnter(BeforeEnterEvent event) {
-        event.getLocation().getQueryParameters().getSingleParameter("player")
+        Condition player = event.getLocation().getQueryParameters().getSingleParameter("player")
         		.filter(accountId -> accountId.matches("[0-9]+"))
         		.map(accountId -> new Condition("Player", "accountid", Operator.EQUALS, accountId))
-        		.ifPresentOrElse(filter::reset, filter::clear);
+        		.orElse(null);
+        if (player == null && drawn) {
+        	// back from another view: keep the graph as it was
+        	return;
+        }
+        if (player == null) {
+        	filter.clear();
+        } else {
+        	filter.reset(player);
+        }
         showStartView = filter.isEmpty();
         if (filterDialog != null) {
         	filterDialog.refresh();
         }
+        if (drawn) {
+        	// the instance is kept, so a new ?player= replaces the drawn graph
+        	renderCypher(currentCypher());
+        }
+    }
+
+    /** Called from the context menu after the player analysis was written: opens it as tab on the right. */
+    @ClientCallable
+    public void openPlayerAnalysis(String username) {
+        analysisService.findAllPlayers().stream()
+        		.filter(analysis -> analysis.username().equalsIgnoreCase(username))
+        		.findFirst()
+        		.ifPresentOrElse(analysisTabs::open,
+        				() -> Notification.show("Keine Spieleranalyse von " + username + " gefunden."));
     }
 
     @Override
     protected void onAttach(AttachEvent attachEvent) {
         super.onAttach(attachEvent);
-        
-        String cssScript = createCSSScript();        
-        getElement().executeJs(cssScript);
-        String script = withNeo4jConfig(createVizScriptEmbedded());
-        getElement().executeJs(script);
-        // the context menu reports loaded data back to this view
+        // the context menu reports loaded data back to this view; after a reattach the element is new
         getElement().executeJs("window.graphView = this;");
+        if (drawn) {
+            // the drawn graph (positions, zoom) lives in a div outside Vaadin's control: put it back
+            getElement().executeJs("window.reattachViz();");
+            pushFilterEntries();
+            return;
+        }
+        drawn = true;
+        getElement().executeJs(createCSSScript());
+        getElement().executeJs(withNeo4jConfig(createVizScriptEmbedded()));
         pushFilterEntries();
         getElement().executeJs(createSetup());
         getElement().executeJs("drawembedded()");
@@ -344,9 +387,26 @@ window.hideDuplicateEdges = function(viz) {
 const RACE_NAMES = ['', 'Fed', 'Lizard', 'Birds', 'Fascist', 'Privateer', 'Cyborg', 'Crystal',
 	'Empire', 'Robots', 'Rebel', 'Colonies', 'Horwasp'];
 
+// neovis draws into a div created here, not into the #viz div of the view: Vaadin creates #viz
+// anew when the view is attached again, the canvas div is then moved into it with its graph
+window.reattachViz = function() {
+	const viz = document.getElementById('viz');
+	const canvas = window.vizCanvas;
+	if (!viz || !canvas) return;
+	if (canvas.parentNode !== viz) viz.appendChild(canvas);
+	viz.oncontextmenu = (e) => e.preventDefault();
+	const network = window.visualisation && window.visualisation.getVisualisation().network;
+	if (network) network.redraw();
+}
+
 window.drawembedded = function() {
+	window.vizCanvas = document.createElement('div');
+	window.vizCanvas.id = 'viz-canvas';
+	window.vizCanvas.style.width = '100%';
+	window.vizCanvas.style.height = '100%';
+	document.getElementById('viz').appendChild(window.vizCanvas);
 	var config = {
-		containerId: 'viz',
+		containerId: 'viz-canvas',
 		neo4j: {
 			serverUrl: __NEO4J_URI__,
 			serverUser: __NEO4J_USER__,
@@ -459,8 +519,6 @@ window.drawembedded = function() {
 	private String createSetup() {
 		return """
 window.setupContextMenu = function() {
-    const gameMenu = document.getElementById('game-context-menu');
-    const playerMenu = document.getElementById('player-context-menu');
     const viz = window.visualisation.getVisualisation();
     
     // Wir registrieren den Rechtsklick direkt über das vis.js Netzwerk-Event
@@ -470,7 +528,10 @@ window.setupContextMenu = function() {
         if (viz.network) {
             viz.network.on("oncontext", function (params) {
                 params.event.preventDefault();
-                
+                // looked up each time: the menus are created anew when the view is attached again
+                const gameMenu = document.getElementById('game-context-menu');
+                const playerMenu = document.getElementById('player-context-menu');
+
 		        const nodeId = viz.network.getNodeAt(params.pointer.DOM);
 		
 		        if (nodeId) {
@@ -565,12 +626,12 @@ window.handleMenuAction = function(type) {
 	if (type === 'archiveFinished'){
 		fetch(`/api/archive/finished/${p.name}`).then(res => res.text()).then(alert);
 	}
-	// the analysis of the last finished games takes some seconds, then its view opens
+	// the analysis of the last finished games takes some seconds, then it opens as tab on the right
 	if (type === 'playerAnalysis'){
 		document.body.style.cursor = 'wait';
 		fetch(`/api/playeranalysis/${encodeURIComponent(p.name)}`).then(res => {
 			document.body.style.cursor = '';
-			if (res.ok) window.location.href = `/playeranalysis?player=${encodeURIComponent(p.name)}`;
+			if (res.ok) window.graphView.$server.openPlayerAnalysis(p.name);
 			else res.text().then(text => alert('Spieleranalyse fehlgeschlagen: ' + text));
 		});
 	}

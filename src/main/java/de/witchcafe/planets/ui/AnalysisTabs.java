@@ -1,0 +1,90 @@
+package de.witchcafe.planets.ui;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.Supplier;
+
+import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.icon.VaadinIcon;
+import com.vaadin.flow.component.orderedlayout.Scroller;
+import com.vaadin.flow.component.tabs.Tab;
+import com.vaadin.flow.component.tabs.TabSheet;
+import com.vaadin.flow.spring.annotation.SpringComponent;
+import com.vaadin.flow.spring.annotation.UIScope;
+
+import de.witchcafe.planets.GameAnalysis;
+import de.witchcafe.planets.PlayerAnalysis;
+
+/**
+ * The player and game analyses opened so far, shown as tabs to the right of the main view
+ * (see MainLayout). A tab stays open while the user navigates and is only closed by its X.
+ */
+@SpringComponent
+@UIScope
+public class AnalysisTabs extends TabSheet {
+
+	/** open tabs by key, e.g. "player:konstantin" or "game:633782:7" */
+	private final Map<String, Tab> tabs = new LinkedHashMap<>();
+	private Runnable onChange = () -> {
+	};
+
+	AnalysisTabs() {
+		setSizeFull();
+	}
+
+	/** called when the first tab opens or the last one closes */
+	public void setOnChange(Runnable onChange) {
+		this.onChange = onChange;
+	}
+
+	public boolean hasTabs() {
+		return !tabs.isEmpty();
+	}
+
+	public void open(PlayerAnalysis player) {
+		open("player:" + player.username().toLowerCase(), player.username(), "Spieleranalyse von " + player.username(),
+				() -> new PlayerAnalysisPanel(player));
+	}
+
+	public void open(GameAnalysis analysis) {
+		open("game:" + analysis.gameId() + ":" + analysis.slot(),
+				String.format("%s [%d]", analysis.username(), analysis.gameId()), analysis.getLabel(),
+				() -> new GameAnalysisPanel(analysis));
+	}
+
+	/** selects the tab if it is already open, otherwise adds it */
+	private void open(String key, String title, String tooltip, Supplier<Component> content) {
+		Tab tab = tabs.get(key);
+		if (tab == null) {
+			Span label = new Span(title);
+			label.setTitle(tooltip);
+			Button close = new Button(VaadinIcon.CLOSE_SMALL.create());
+			close.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE, ButtonVariant.LUMO_ICON);
+			close.setAriaLabel("Tab schließen");
+			close.setTooltipText("Schließen");
+			tab = new Tab(label, close);
+			Tab created = tab;
+			close.addClickListener(event -> close(key, created));
+			Scroller scroller = new Scroller(content.get());
+			scroller.setSizeFull();
+			add(tab, scroller);
+			boolean first = tabs.isEmpty();
+			tabs.put(key, tab);
+			if (first) {
+				onChange.run();
+			}
+		}
+		setSelectedTab(tab);
+	}
+
+	private void close(String key, Tab tab) {
+		remove(tab);
+		tabs.remove(key);
+		if (tabs.isEmpty()) {
+			onChange.run();
+		}
+	}
+}
