@@ -1,0 +1,274 @@
+package de.witchcafe.planets.ui;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.checkbox.Checkbox;
+import com.vaadin.flow.component.grid.ColumnTextAlign;
+import com.vaadin.flow.component.grid.Grid;
+import com.vaadin.flow.component.grid.GridVariant;
+import com.vaadin.flow.component.html.H3;
+import com.vaadin.flow.component.html.H4;
+import com.vaadin.flow.component.html.Paragraph;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.notification.Notification;
+import com.vaadin.flow.component.orderedlayout.FlexComponent;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.select.Select;
+
+import de.witchcafe.planets.GameAnalysis;
+import de.witchcafe.planets.GameAnalysisService;
+import de.witchcafe.planets.PlayerDeepAnalysis;
+import de.witchcafe.planets.PlayerDeepAnalysis.Behaviour;
+import de.witchcafe.planets.PlayerDeepAnalysis.DeepGame;
+import de.witchcafe.planets.PlayerDeepAnalysis.StrategyQuote;
+
+/**
+ * The tab "Vertiefung" of the player analysis (tools/player_deep_analysis.py): how the player
+ * communicates and plays in the last games, the messages that mention plans and strategies, and
+ * Aletheia's notes. A click on a game opens its game analysis.
+ */
+class PlayerDeepAnalysisPanel extends VerticalLayout {
+
+	private static final String ALL_KEYWORDS = "alle Stichworte";
+
+	private final String username;
+	private final GameAnalysisService service;
+	private final Consumer<GameAnalysis> openGame;
+
+	/** openGame opens a game analysis (e.g. as another tab), may be null */
+	PlayerDeepAnalysisPanel(String username, GameAnalysisService service, Consumer<GameAnalysis> openGame) {
+		this.username = username;
+		this.service = service;
+		this.openGame = openGame;
+		setPadding(false);
+		service.findDeep(username).ifPresentOrElse(this::show, this::showMissing);
+	}
+
+	private void showMissing() {
+		removeAll();
+		add(new Paragraph(String.format("Für %s gibt es noch keine Vertiefung. Sie lädt die eigenen Züge der letzten "
+				+ "Spiele von planets.nu (etwa eine Minute) und wertet Nachrichten, Bauten und Wirtschaft aus.", username)));
+		add(createRunButton("Vertiefung erzeugen"));
+	}
+
+	private Button createRunButton(String label) {
+		Button run = new Button(label);
+		run.setDisableOnClick(true);
+		run.addClickListener(event -> {
+			UI ui = UI.getCurrent();
+			ui.setPollInterval(2000);
+			run.setText("Läuft …");
+			new Thread(() -> {
+				String error = null;
+				try {
+					service.runPlayerDeepAnalysis(username);
+				}
+				catch (Exception exc) {
+					error = exc.getMessage();
+				}
+				String failure = error;
+				ui.access(() -> {
+					ui.setPollInterval(-1);
+					if (failure != null) {
+						Notification.show("Vertiefung fehlgeschlagen: " + failure, 8000, Notification.Position.MIDDLE);
+						run.setText(label);
+						run.setEnabled(true);
+						return;
+					}
+					service.findDeep(username).ifPresentOrElse(this::show, this::showMissing);
+				});
+			}, "deep-analysis-" + username).start();
+		});
+		return run;
+	}
+
+	private void show(PlayerDeepAnalysis deep) {
+		removeAll();
+		List<DeepGame> games = deep.games();
+		HorizontalLayout header = new HorizontalLayout(new H3("Kommunikation und Spielverhalten"),
+				new Span(String.format("%d Spiele, Stand %s", games.size(), deep.generated())), createRunButton("Neu laden"));
+		header.setAlignItems(FlexComponent.Alignment.BASELINE);
+		add(header);
+
+		add(new H4("Einschätzung von Aletheia"));
+		if (deep.notes() == null || deep.notes().isEmpty()) {
+			add(new Span(String.format("Noch keine. Aletheia schreibt sie auf Anfrage („@aletheia Vertiefung von %s“) "
+					+ "in die Notizen dieser Vertiefung.", username)));
+		}
+		else {
+			deep.notes().forEach(note -> add(new Paragraph(note)));
+		}
+
+		add(new H4("Kommunikation"));
+		add(new Span(summarizeCommunication(games)));
+		add(createCommunicationGrid(games));
+
+		add(new H4("Spielverhalten"));
+		add(new Span(summarizeBehaviour(games)));
+		add(createBehaviourGrid(games));
+
+		add(new H4("Erwähnungen von Plänen und Strategien"));
+		add(createQuotes(deep));
+	}
+
+	private static double average(List<DeepGame> games, Function<DeepGame, Number> value) {
+		return games.stream().map(value).filter(Objects::nonNull).mapToDouble(Number::doubleValue).average().orElse(Double.NaN);
+	}
+
+	private static String summarizeCommunication(List<DeepGame> games) {
+		int initiated = games.stream().mapToInt(game -> game.communication().initiated()).sum();
+		int written = games.stream().mapToInt(game -> game.communication().contactsWritten()).sum();
+		int silent = (int) games.stream().filter(game -> game.communication().sent() == 0).count();
+		return String.format("Im Schnitt %.0f eigene und %.0f erhaltene Nachrichten pro Spiel, %.0f Wörter pro Nachricht. "
+				+ "Schreibt %.1f von durchschnittlich %.0f Mitspielern persönlich an, bei %d von %d angeschriebenen hat er "
+				+ "zuerst geschrieben. Antwortet %.0f %% derer, die ihm schreiben. Erste eigene Nachricht im Schnitt in Zug %.0f.%s",
+				average(games, game -> game.communication().sent()), average(games, game -> game.communication().received()),
+				average(games, game -> game.communication().wordsPerMessage()),
+				average(games, game -> game.communication().contactsWritten()), average(games, game -> game.communication().otherPlayers()),
+				initiated, written, 100 * average(games, game -> game.communication().answeredShare()),
+				average(games, game -> game.communication().firstOwnMessageTurn()),
+				silent > 0 ? String.format(" In %d Spiel(en) hat er gar nicht geschrieben.", silent) : "");
+	}
+
+	private static String summarizeBehaviour(List<DeepGame> games) {
+		String hulls = games.stream().flatMap(game -> game.behaviour().topHulls().stream())
+				.collect(Collectors.groupingBy(hull -> hull.hull(), Collectors.summingInt(hull -> hull.count())))
+				.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(4)
+				.map(entry -> String.format("%s (%d)", entry.getKey(), entry.getValue())).collect(Collectors.joining(", "));
+		return String.format("Erstes Kriegsschiff im Schnitt in Zug %.0f, %.0f Kriegsschiffe und %.0f Frachter gebaut, "
+				+ "%.0f Schiffe übernommen pro Spiel. In Zug 30 im Schnitt %.0f Planeten und %.1f Starbases, Steuer in Zug 20 %.0f %%. "
+				+ "Meistgebaute Rümpfe: %s.",
+				average(games, game -> game.behaviour().firstWarshipTurn()), average(games, game -> game.behaviour().warshipsBuilt()),
+				average(games, game -> game.behaviour().freightersBuilt()), average(games, game -> game.behaviour().captured()),
+				average(games, game -> game.behaviour().planetsAt30()), average(games, game -> game.behaviour().starbasesAt30()),
+				average(games, game -> game.behaviour().taxAt20()), hulls.isEmpty() ? "–" : hulls);
+	}
+
+	private static String orDash(Object value) {
+		return value == null ? "–" : String.valueOf(value);
+	}
+
+	private <T> Grid<T> createGrid() {
+		Grid<T> grid = new Grid<>();
+		grid.addThemeVariants(GridVariant.LUMO_COMPACT, GridVariant.LUMO_ROW_STRIPES);
+		grid.setAllRowsVisible(true);
+		return grid;
+	}
+
+	private void addGameColumns(Grid<DeepGame> grid) {
+		grid.addColumn(DeepGame::getLabel).setHeader("Spiel").setAutoWidth(true).setFrozen(true);
+		grid.addColumn(DeepGame::race).setHeader("Rasse").setAutoWidth(true);
+		grid.addColumn(DeepGame::outcome).setHeader("Ergebnis").setAutoWidth(true);
+		if (openGame != null) {
+			grid.addItemClickListener(event -> service.find(event.getItem().gameId(), event.getItem().slot())
+					.ifPresent(openGame));
+			grid.getColumns().get(0).setTooltipGenerator(game -> "Klick öffnet die Spielanalyse");
+		}
+	}
+
+	private Grid<DeepGame> createCommunicationGrid(List<DeepGame> games) {
+		Grid<DeepGame> grid = createGrid();
+		addGameColumns(grid);
+		grid.addColumn(game -> game.communication().sent()).setHeader("Gesendet").setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
+		grid.addColumn(game -> game.communication().received()).setHeader("Erhalten").setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
+		grid.addColumn(game -> String.format("%d / %d", game.communication().contactsWritten(), game.communication().otherPlayers()))
+				.setHeader("Angeschrieben").setTooltipGenerator(game -> "persönlich angeschriebene Mitspieler / alle Mitspieler")
+				.setAutoWidth(true);
+		grid.addColumn(game -> String.format("%d / %d", game.communication().initiated(), game.communication().contactsWritten()))
+				.setHeader("Zuerst geschrieben").setAutoWidth(true);
+		grid.addColumn(game -> game.communication().answeredShare() == null ? "–"
+				: String.format("%.0f %%", 100 * game.communication().answeredShare())).setHeader("Antwortet").setAutoWidth(true);
+		grid.addColumn(game -> String.format("%.0f", game.communication().wordsPerMessage())).setHeader("Wörter/Nachricht").setAutoWidth(true);
+		grid.addColumn(game -> game.communication().broadcasts()).setHeader("Rundschreiben").setAutoWidth(true);
+		grid.addColumn(game -> orDash(game.communication().firstOwnMessageTurn())).setHeader("Erste Nachricht (Zug)").setAutoWidth(true);
+		grid.addColumn(game -> game.communication().topRecipients().stream()
+				.map(recipient -> String.format("%s (%d)", recipient.username(), recipient.messages()))
+				.collect(Collectors.joining(", "))).setHeader("Hauptpartner").setAutoWidth(true);
+		grid.setItems(games);
+		return grid;
+	}
+
+	private Grid<DeepGame> createBehaviourGrid(List<DeepGame> games) {
+		Grid<DeepGame> grid = createGrid();
+		addGameColumns(grid);
+		grid.addColumn(game -> game.behaviour().firstWarshipTurn() == null ? "–"
+				: String.format("Zug %d: %s", game.behaviour().firstWarshipTurn(), game.behaviour().firstWarship()))
+				.setHeader("Erstes Kriegsschiff").setAutoWidth(true);
+		grid.addColumn(game -> game.behaviour().freightersBeforeFirstWarship()).setHeader("Frachter davor").setAutoWidth(true);
+		grid.addColumn(game -> String.format("%d / %d", game.behaviour().warshipsBuilt(), game.behaviour().freightersBuilt()))
+				.setHeader("Gebaut (Krieg/Fracht)").setAutoWidth(true);
+		grid.addColumn(game -> game.behaviour().captured()).setHeader("Übernommen").setAutoWidth(true);
+		grid.addColumn(game -> game.behaviour().topHulls().stream()
+				.map(hull -> String.format("%s (%d)", hull.hull(), hull.count())).collect(Collectors.joining(", ")))
+				.setHeader("Meistgebaute Rümpfe").setAutoWidth(true);
+		grid.addColumn(game -> game.behaviour().taxAt20() == null ? "–" : String.format("%.0f %%", game.behaviour().taxAt20()))
+				.setHeader("Steuer Zug 20").setAutoWidth(true);
+		grid.addColumn(game -> String.format("%s / %s / %s", orDash(game.behaviour().planetsAt30()),
+				orDash(game.behaviour().starbasesAt30()), orDash(game.behaviour().factoriesAt30())))
+				.setHeader("Zug 30: Planeten / Basen / Fabriken").setAutoWidth(true);
+		grid.addColumn(game -> {
+			Behaviour behaviour = game.behaviour();
+			return String.format("%s / %s / %s / %s", orDash(behaviour.hullTech10Turn()), orDash(behaviour.engineTech10Turn()),
+					orDash(behaviour.beamTech10Turn()), orDash(behaviour.torpedoTech10Turn()));
+		}).setHeader("Tech 10 in Zug (Rumpf/Antrieb/Strahl/Torpedo)").setAutoWidth(true);
+		grid.setItems(games);
+		return grid;
+	}
+
+	private VerticalLayout createQuotes(PlayerDeepAnalysis deep) {
+		List<StrategyQuote> quotes = deep.strategyQuotes();
+		Checkbox ownOnly = new Checkbox("nur eigene Nachrichten");
+		Select<String> keyword = new Select<>();
+		keyword.setLabel("Stichwort");
+		keyword.setItems(java.util.stream.Stream.concat(java.util.stream.Stream.of(ALL_KEYWORDS),
+				quotes.stream().flatMap(quote -> quote.keywords().stream()).distinct().sorted()).toList());
+		keyword.setValue(ALL_KEYWORDS);
+		Select<String> game = new Select<>();
+		game.setLabel("Spiel");
+		game.setItems(java.util.stream.Stream.concat(java.util.stream.Stream.of("alle Spiele"),
+				quotes.stream().map(quote -> String.format("%s [%d]", quote.gameName(), quote.gameId())).distinct()).toList());
+		game.setValue("alle Spiele");
+		Span count = new Span();
+
+		Grid<StrategyQuote> grid = createGrid();
+		grid.setAllRowsVisible(false);
+		grid.setHeight("40em");
+		grid.addThemeVariants(GridVariant.LUMO_WRAP_CELL_CONTENT);
+		grid.addColumn(quote -> String.format("%s [%d]", quote.gameName(), quote.gameId())).setHeader("Spiel").setAutoWidth(true).setFlexGrow(0);
+		grid.addColumn(StrategyQuote::turn).setHeader("Zug").setAutoWidth(true).setFlexGrow(0);
+		grid.addColumn(quote -> ("out".equals(quote.direction()) ? "an " : "von ") + String.join(", ", quote.with()))
+				.setHeader("Richtung").setWidth("12em").setFlexGrow(0);
+		grid.addColumn(quote -> String.join(", ", quote.keywords())).setHeader("Stichworte").setWidth("10em").setFlexGrow(0);
+		grid.addColumn(StrategyQuote::text).setHeader("Text").setFlexGrow(1);
+
+		Runnable filter = () -> {
+			List<StrategyQuote> shown = quotes.stream()
+					.filter(quote -> !ownOnly.getValue() || "out".equals(quote.direction()))
+					.filter(quote -> ALL_KEYWORDS.equals(keyword.getValue()) || quote.keywords().contains(keyword.getValue()))
+					.filter(quote -> "alle Spiele".equals(game.getValue())
+							|| game.getValue().equals(String.format("%s [%d]", quote.gameName(), quote.gameId())))
+					.toList();
+			grid.setItems(shown);
+			count.setText(String.format("%d angezeigt, %d von %d Fundstellen gespeichert (eigene Nachrichten zuerst)",
+					shown.size(), quotes.size(), deep.strategyQuotesTotal()));
+		};
+		ownOnly.addValueChangeListener(event -> filter.run());
+		keyword.addValueChangeListener(event -> filter.run());
+		game.addValueChangeListener(event -> filter.run());
+		filter.run();
+
+		HorizontalLayout filters = new HorizontalLayout(game, keyword, ownOnly, count);
+		filters.setAlignItems(FlexComponent.Alignment.BASELINE);
+		VerticalLayout layout = new VerticalLayout(new Span("Nachrichten mit mehreren Stichworten zu Allianzen, Krieg, "
+				+ "Grenzen, Handel, Zielen und Plänen – eine Vorauswahl, die Bewertung schreibt Aletheia."), filters, grid);
+		layout.setPadding(false);
+		return layout;
+	}
+}

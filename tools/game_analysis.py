@@ -62,7 +62,8 @@ def message_text(body):
     return html.unescape(re.sub(r"<[^>]+>", "", text)).strip()
 
 
-def analyse_slot(archive, game_id, slot, turns, names, races_by_slot, last_players):
+def analyse_slot(load, game_id, slot, turns, names, races_by_slot, last_players):
+    """load(slot, turn) returns the turn data ("rst"), from an archive or from the API"""
     me_name = names.get(slot, "?")
     economy, tech, builds, messages = [], [], [], []
     contacts = {}
@@ -78,7 +79,7 @@ def analyse_slot(archive, game_id, slot, turns, names, races_by_slot, last_playe
     for turn in turns:
         if turn == 0:
             continue
-        data = load_turn(archive, slot, turn)
+        data = load(slot, turn)
         game_name = game_name or data["game"]["name"]
         hulls = {h["id"]: h for h in data["hulls"]}
         engines = {e["id"]: e["name"] for e in data["engines"]}
@@ -222,7 +223,7 @@ def main():
                 target = out_dir / ("game%d-slot%d.json" % (game_id, slot))
                 if target.exists() and not args.force:
                     continue
-                result = analyse_slot(archive, game_id, slot, sorted(slot_turns[slot]), names, races_by_slot, last_players)
+                result = analyse_slot(lambda s, t: load_turn(archive, s, t), game_id, slot, sorted(slot_turns[slot]), names, races_by_slot, last_players)
                 target.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
                 written.append({"file": str(target), "game": game_id, "slot": slot, "username": result["username"]})
     print(json.dumps({"written": written, "officerSlotsFound": len(written)}, ensure_ascii=False, indent=1))

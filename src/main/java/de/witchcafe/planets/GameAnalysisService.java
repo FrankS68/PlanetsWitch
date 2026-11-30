@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
@@ -47,6 +48,53 @@ public class GameAnalysisService {
 		return output;
 	}
 
+	/**
+	 * Runs tools/player_deep_analysis.py (loads the player's own turn files of the last games from
+	 * api.planets.nu, about a minute) and returns its output. Needs the player analysis first;
+	 * Aletheia's notes in the deep file are kept by the script.
+	 */
+	public String runPlayerDeepAnalysis(String username) throws IOException, InterruptedException {
+		Process process = new ProcessBuilder(python, "-I", "tools/player_deep_analysis.py", username)
+				.redirectErrorStream(true).start();
+		process.getOutputStream().close();
+		String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+		if (!process.waitFor(15, TimeUnit.MINUTES) || process.exitValue() != 0) {
+			throw new IOException(String.format("deep player analysis of %s failed: %s", username, output));
+		}
+		return output;
+	}
+
+	/** the deep analysis of the player (tools/player_deep_analysis.py), empty if it was not run yet */
+	public Optional<PlayerDeepAnalysis> findDeep(String username) {
+		Path file = analysisDir.resolve(String.format("player-%s-deep.json",
+				username.toLowerCase().replaceAll("[^a-z0-9_-]+", "_")));
+		if (!Files.isRegularFile(file)) {
+			return Optional.empty();
+		}
+		try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+			return Optional.ofNullable(gson.fromJson(reader, PlayerDeepAnalysis.class));
+		}
+		catch (Exception exc) {
+			System.err.println(String.format("reading deep player analysis %s failed: %s", file, exc.getMessage()));
+			return Optional.empty();
+		}
+	}
+
+	/** the analysis of one slot in a game, from an archive or from the deep player analysis */
+	public Optional<GameAnalysis> find(long gameId, int slot) {
+		Path file = analysisDir.resolve(String.format("game%d-slot%d.json", gameId, slot));
+		if (!Files.isRegularFile(file)) {
+			return Optional.empty();
+		}
+		try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+			return Optional.ofNullable(gson.fromJson(reader, GameAnalysis.class));
+		}
+		catch (Exception exc) {
+			System.err.println(String.format("reading analysis %s failed: %s", file, exc.getMessage()));
+			return Optional.empty();
+		}
+	}
+
 	public Path getAnalysisDir() {
 		return analysisDir;
 	}
@@ -81,7 +129,8 @@ public class GameAnalysisService {
 			return analyses;
 		}
 		try (Stream<Path> files = Files.list(analysisDir)) {
-			files.filter(file -> file.getFileName().toString().matches("player-.+\\.json")).forEach(file -> {
+			files.filter(file -> file.getFileName().toString().matches("player-.+\\.json")
+					&& !file.getFileName().toString().endsWith("-deep.json")).forEach(file -> {
 				try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
 					analyses.add(gson.fromJson(reader, PlayerAnalysis.class));
 				}
