@@ -7,6 +7,7 @@ import java.util.function.Supplier;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.Scroller;
@@ -16,6 +17,7 @@ import com.vaadin.flow.spring.annotation.SpringComponent;
 import com.vaadin.flow.spring.annotation.UIScope;
 
 import de.witchcafe.planets.GameAnalysis;
+import de.witchcafe.planets.GameAnalysisService;
 import de.witchcafe.planets.PlayerAnalysis;
 
 /**
@@ -31,7 +33,10 @@ public class AnalysisTabs extends TabSheet {
 	private Runnable onChange = () -> {
 	};
 
-	AnalysisTabs() {
+	private final GameAnalysisService analysisService;
+
+	AnalysisTabs(GameAnalysisService analysisService) {
+		this.analysisService = analysisService;
 		setSizeFull();
 	}
 
@@ -46,7 +51,24 @@ public class AnalysisTabs extends TabSheet {
 
 	public void open(PlayerAnalysis player) {
 		open("player:" + player.username().toLowerCase(), player.username(), "Spieleranalyse von " + player.username(),
-				() -> new PlayerAnalysisPanel(player));
+				() -> createPlayerContent(player));
+	}
+
+	/** overview and, built when first selected, the deeper analysis of communication and play style */
+	private Component createPlayerContent(PlayerAnalysis player) {
+		TabSheet sheet = new TabSheet();
+		sheet.setWidthFull();
+		sheet.add("Übersicht", new PlayerAnalysisPanel(player));
+		Div deep = new Div();
+		deep.setWidthFull();
+		Tab deepTab = sheet.add("Vertiefung", deep);
+		deepTab.setTooltipText("Kommunikation, Spielverhalten und Erwähnungen von Strategien");
+		sheet.addSelectedChangeListener(event -> {
+			if (event.getSelectedTab() == deepTab && deep.getChildren().findAny().isEmpty()) {
+				deep.add(new PlayerDeepAnalysisPanel(player.username(), analysisService, this::open));
+			}
+		});
+		return sheet;
 	}
 
 	public void open(GameAnalysis analysis) {
