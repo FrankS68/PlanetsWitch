@@ -393,10 +393,15 @@ window.reattachViz = function() {
 	const viz = document.getElementById('viz');
 	const canvas = window.vizCanvas;
 	if (!viz || !canvas) return;
+	const network = window.visualisation && window.visualisation.getVisualisation().network;
+	// vis fits the view to the new container size, so zoom and position are restored afterwards
+	const view = network ? { scale: network.getScale(), position: network.getViewPosition() } : null;
 	if (canvas.parentNode !== viz) viz.appendChild(canvas);
 	viz.oncontextmenu = (e) => e.preventDefault();
-	const network = window.visualisation && window.visualisation.getVisualisation().network;
-	if (network) network.redraw();
+	if (network) {
+		network.redraw();
+		requestAnimationFrame(() => network.moveTo(view));
+	}
 }
 
 window.drawembedded = function() {
