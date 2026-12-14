@@ -5,15 +5,33 @@ import java.util.List;
 /**
  * Deeper analysis of a player's communication and play style, written by
  * tools/player_deep_analysis.py as data/analysis/player-{username}-deep.json from the player's
- * own turn files (game/loadturn). notes are paragraphs written by Aletheia.
+ * own turn files (game/loadturn). notes are paragraphs written by Aletheia, answers her answers
+ * to the questions of {@link DeepQuestionService}. dataSince is when the set of games last changed.
  */
 public record PlayerDeepAnalysis(
 		String username,
 		String generated,
+		String dataSince,
 		List<String> notes,
+		String notesDataSince,
+		List<Answer> answers,
 		List<DeepGame> games,
 		List<StrategyQuote> strategyQuotes,
 		int strategyQuotesTotal) {
+
+	/** Aletheia's answer to a question; outdated when its dataSince differs from the dossier's */
+	public record Answer(String questionId, String text, String answered, String dataSince) {
+	}
+
+	/** the answer to the question, if Aletheia wrote one */
+	public java.util.Optional<Answer> answer(String questionId) {
+		return answers == null ? java.util.Optional.empty()
+				: answers.stream().filter(answer -> questionId.equals(answer.questionId())).findFirst();
+	}
+
+	public boolean isCurrent(Answer answer) {
+		return answer.dataSince() != null && answer.dataSince().equals(dataSince);
+	}
 
 	public record DeepGame(
 			long gameId,

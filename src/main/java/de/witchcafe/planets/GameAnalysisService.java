@@ -80,6 +80,29 @@ public class GameAnalysisService {
 		}
 	}
 
+	/** all deep player analyses (dossiers), sorted by username */
+	public List<PlayerDeepAnalysis> findAllDeep() {
+		List<PlayerDeepAnalysis> analyses = new ArrayList<>();
+		if (!Files.isDirectory(analysisDir)) {
+			return analyses;
+		}
+		try (Stream<Path> files = Files.list(analysisDir)) {
+			files.filter(file -> file.getFileName().toString().matches("player-.+-deep\\.json")).forEach(file -> {
+				try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+					analyses.add(gson.fromJson(reader, PlayerDeepAnalysis.class));
+				}
+				catch (Exception exc) {
+					System.err.println(String.format("reading deep player analysis %s failed: %s", file, exc.getMessage()));
+				}
+			});
+		}
+		catch (IOException exc) {
+			System.err.println(String.format("listing %s failed: %s", analysisDir, exc.getMessage()));
+		}
+		analyses.sort(Comparator.comparing(PlayerDeepAnalysis::username, String.CASE_INSENSITIVE_ORDER));
+		return analyses;
+	}
+
 	/** the analysis of one slot in a game, from an archive or from the deep player analysis */
 	public Optional<GameAnalysis> find(long gameId, int slot) {
 		Path file = analysisDir.resolve(String.format("game%d-slot%d.json", gameId, slot));

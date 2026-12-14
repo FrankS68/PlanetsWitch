@@ -21,7 +21,10 @@ import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.select.Select;
+import com.vaadin.flow.router.RouterLink;
 
+import de.witchcafe.planets.DeepQuestion;
+import de.witchcafe.planets.DeepQuestionService;
 import de.witchcafe.planets.GameAnalysis;
 import de.witchcafe.planets.GameAnalysisService;
 import de.witchcafe.planets.PlayerDeepAnalysis;
@@ -40,12 +43,15 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 
 	private final String username;
 	private final GameAnalysisService service;
+	private final DeepQuestionService questionService;
 	private final Consumer<GameAnalysis> openGame;
 
 	/** openGame opens a game analysis (e.g. as another tab), may be null */
-	PlayerDeepAnalysisPanel(String username, GameAnalysisService service, Consumer<GameAnalysis> openGame) {
+	PlayerDeepAnalysisPanel(String username, GameAnalysisService service, DeepQuestionService questionService,
+			Consumer<GameAnalysis> openGame) {
 		this.username = username;
 		this.service = service;
+		this.questionService = questionService;
 		this.openGame = openGame;
 		setPadding(false);
 		service.findDeep(username).ifPresentOrElse(this::show, this::showMissing);
@@ -99,12 +105,18 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 
 		add(new H4("Einschätzung von Aletheia"));
 		if (deep.notes() == null || deep.notes().isEmpty()) {
-			add(new Span(String.format("Noch keine. Aletheia schreibt sie auf Anfrage („@aletheia Vertiefung von %s“) "
-					+ "in die Notizen dieser Vertiefung.", username)));
+			add(new Span("Noch keine. Aletheia schreibt sie bei einem ihrer nächsten täglichen Läufe, zusammen mit den "
+					+ "Antworten auf die Fragen."));
 		}
 		else {
+			if (deep.notesDataSince() == null || !deep.notesDataSince().equals(deep.dataSince())) {
+				Span outdated = new Span("Veraltet: seitdem sind neue Spiele dazugekommen, Aletheia erneuert sie.");
+				outdated.getStyle().set("color", "var(--lumo-warning-text-color, var(--lumo-error-text-color))");
+				add(outdated);
+			}
 			deep.notes().forEach(note -> add(new Paragraph(note)));
 		}
+		add(createAnswers(deep));
 
 		add(new H4("Kommunikation"));
 		add(new Span(summarizeCommunication(games)));
@@ -116,6 +128,39 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 
 		add(new H4("Erwähnungen von Plänen und Strategien"));
 		add(createQuotes(deep));
+	}
+
+	/** Aletheia's answers to the active questions, with a link to the questions page */
+	private VerticalLayout createAnswers(PlayerDeepAnalysis deep) {
+		HorizontalLayout header = new HorizontalLayout(new H4("Antworten auf die Fragen"),
+				new RouterLink("Fragen ansehen und ergänzen", DeepQuestionsView.class));
+		header.setAlignItems(FlexComponent.Alignment.BASELINE);
+		VerticalLayout layout = new VerticalLayout(header);
+		layout.setPadding(false);
+		layout.setSpacing(false);
+		for (DeepQuestion question : questionService.findAll()) {
+			if (question.isAuto() || !question.active()) {
+				continue;
+			}
+			Span title = new Span(question.text());
+			title.getStyle().set("font-weight", "600").set("margin-top", "var(--lumo-space-s)");
+			layout.add(title);
+			layout.add(deep.answer(question.id()).<com.vaadin.flow.component.Component>map(answer -> {
+				Paragraph text = new Paragraph(answer.text());
+				text.getStyle().set("margin", "0");
+				if (!deep.isCurrent(answer)) {
+					Span outdated = new Span(String.format("Veraltet (vom %s, seitdem neue Spiele): ", answer.answered()));
+					outdated.getStyle().set("color", "var(--lumo-warning-text-color, var(--lumo-error-text-color))");
+					text.addComponentAsFirst(outdated);
+				}
+				return text;
+			}).orElseGet(() -> {
+				Span open = new Span("Noch offen, Aletheia beantwortet sie bei einem ihrer nächsten Läufe.");
+				open.getStyle().set("color", "var(--lumo-secondary-text-color)");
+				return open;
+			}));
+		}
+		return layout;
 	}
 
 	private static double average(List<DeepGame> games, Function<DeepGame, Number> value) {

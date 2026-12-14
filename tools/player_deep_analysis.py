@@ -8,9 +8,13 @@ game_analysis.py on them. Writes
 - data/analysis/player-<username>-deep.json with the profile over all games: communication
   (initiative, answers, partners, message length), play style (first warship, hulls, tax,
   tech, captures) and candidate quotes about strategy from the messages.
-  "notes" (paragraphs written by Aletheia about communication, behaviour, strategies)
-  are kept when the file is rewritten.
-The Vaadin player analysis shows it in its tab "Vertiefung".
+  "notes" (paragraphs written by Aletheia about communication, behaviour, strategies) and
+  "answers" (Aletheia's answers to the questions in data/analysis/deep-questions.json) are
+  kept when the file is rewritten. "dataSince" changes only when the set of games changes;
+  an answer whose "dataSince" differs from it is outdated.
+The Vaadin player analysis shows it in its tab "Vertiefung", the questions page /vertiefung-fragen.
+The app reruns it daily for every player that has a deep analysis (DeepAnalysisJob); games
+analysed before are read from their game file, so only new games are loaded.
 
 Usage: python -I tools/player_deep_analysis.py <username> [--games 10] [--force]
 """
@@ -194,17 +198,26 @@ def main():
     # own messages first, then the ones with most strategy words
     quotes.sort(key=lambda quote: (quote["direction"] != "out", -len(quote["keywords"]), quote["gameId"], quote["turn"]))
 
+    now = datetime.now().isoformat(timespec="seconds")
     result = {
         "username": player["username"],
-        "generated": datetime.now().isoformat(timespec="seconds"),
+        "generated": now,
+        # when the set of analysed games last changed; answers written before are outdated
+        "dataSince": now,
         "games": results,
         "strategyQuotes": quotes[:MAX_QUOTES],
         "strategyQuotesTotal": len(quotes),
     }
     target = OUTPUT_DIR / base_file.name.replace(".json", "-deep.json")
     if target.exists():
-        # the written notes (paragraphs by Aletheia) survive a refresh of the numbers
-        result["notes"] = json.loads(target.read_text(encoding="utf-8")).get("notes", [])
+        old = json.loads(target.read_text(encoding="utf-8"))
+        if [game["gameId"] for game in old.get("games", [])] == [game["gameId"] for game in results]:
+            result["dataSince"] = old.get("dataSince", old.get("generated", now))
+        # what Aletheia wrote (notes, answers to the questions) survives a refresh of the numbers
+        result["notes"] = old.get("notes", [])
+        result["answers"] = old.get("answers", [])
+        if "notesDataSince" in old:
+            result["notesDataSince"] = old["notesDataSince"]
     target.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps({"written": str(target), "games": [
         {"gameId": game["gameId"], "turns": game["turnsAnalysed"], "sent": game["communication"]["sent"],
