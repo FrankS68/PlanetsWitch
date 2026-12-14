@@ -394,14 +394,38 @@ window.reattachViz = function() {
 	const canvas = window.vizCanvas;
 	if (!viz || !canvas) return;
 	const network = window.visualisation && window.visualisation.getVisualisation().network;
-	// vis fits the view to the new container size, so zoom and position are restored afterwards
-	const view = network ? { scale: network.getScale(), position: network.getViewPosition() } : null;
+	// vis already moved the view when the canvas lost its size on detach, so the view
+	// remembered while the graph was visible is restored, not the current one
+	const view = window.vizView || (network ? { scale: network.getScale(), position: network.getViewPosition() } : null);
 	if (canvas.parentNode !== viz) viz.appendChild(canvas);
 	viz.oncontextmenu = (e) => e.preventDefault();
-	if (network) {
+	if (network && view) {
+		// the container grows for a while after the attach and vis rescales the view on each
+		// resize, so the view is put back one frame after every resize until it is quiet
+		let stop;
+		const restore = () => {
+			requestAnimationFrame(() => network.moveTo({ scale: view.scale, position: { ...view.position } }));
+			clearTimeout(stop);
+			stop = setTimeout(() => network.off('resize', restore), 1500);
+		};
+		network.on('resize', restore);
 		network.redraw();
-		requestAnimationFrame(() => network.moveTo(view));
+		restore();
 	}
+}
+
+// remembers zoom and position after each change made while the graph is visible
+window.trackVizView = function(network) {
+	if (!network || network.__viewTracked) return;
+	network.__viewTracked = true;
+	const remember = () => {
+		const canvas = window.vizCanvas;
+		if (canvas && canvas.isConnected && canvas.offsetWidth > 0) {
+			window.vizView = { scale: network.getScale(), position: network.getViewPosition() };
+		}
+	};
+	['zoom', 'dragEnd', 'animationFinished', 'stabilized'].forEach(event => network.on(event, remember));
+	remember();
 }
 
 window.drawembedded = function() {
@@ -507,7 +531,10 @@ window.drawembedded = function() {
 	debugger;
 	window.visualisation.setVisualisation(new NeoVis.default(config));
 	const viz = window.visualisation.getVisualisation();
-	viz.registerOnEvent('completed', () => hideDuplicateEdges(viz));
+	viz.registerOnEvent('completed', () => {
+		hideDuplicateEdges(viz);
+		window.trackVizView(viz.network);
+	});
 	viz.render();
 	console.log(window.visualisation.getVisualisation());
 
