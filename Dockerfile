@@ -1,7 +1,8 @@
 # Multi-arch (amd64 + arm64, e.g. Raspberry Pi): all base images are official multi-arch images.
 # Used by docker-compose.yml; build alone with: docker build -t planetswitch .
 
-FROM eclipse-temurin:21-jdk AS build
+# pinned: the build on the Pi must not depend on Docker Hub serving a newer JDK image
+FROM eclipse-temurin:21-jdk@sha256:0a3f329821dcadf54b2a3033a15e2e9f007069a9db43d7f51897e6b80e726b07 AS build
 WORKDIR /build
 COPY . .
 RUN --mount=type=cache,target=/root/.m2 \
