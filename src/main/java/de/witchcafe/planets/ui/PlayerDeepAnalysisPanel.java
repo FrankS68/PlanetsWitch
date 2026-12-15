@@ -27,6 +27,7 @@ import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.select.Select;
+import com.vaadin.flow.data.renderer.LitRenderer;
 import com.vaadin.flow.router.RouterLink;
 import com.vaadin.flow.shared.Registration;
 
@@ -407,8 +408,12 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 		grid.addColumn(StrategyQuote::turn).setHeader("Zug").setAutoWidth(true).setFlexGrow(0);
 		grid.addColumn(quote -> ("out".equals(quote.direction()) ? "an " : "von ") + String.join(", ", quote.with()))
 				.setHeader("Richtung").setWidth("12em").setFlexGrow(0);
-		grid.addColumn(quote -> String.join(", ", quote.keywords())).setHeader("Stichworte").setWidth("10em").setFlexGrow(0);
-		grid.addColumn(StrategyQuote::text).setHeader("Text").setFlexGrow(1);
+		grid.addColumn(quote -> String.join(", ", quote.keywords())).setHeader("Stichworte").setFlexGrow(1);
+		// the message itself gets the full width below its row, always open
+		grid.setItemDetailsRenderer(LitRenderer.<StrategyQuote>of(
+				"<div style=\"padding: 0 var(--lumo-space-m) var(--lumo-space-s); white-space: normal\">${item.text}</div>")
+				.withProperty("text", StrategyQuote::text));
+		grid.setDetailsVisibleOnClick(false);
 
 		Runnable filter = () -> {
 			List<StrategyQuote> shown = quotes.stream()
@@ -418,6 +423,7 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 							|| game.getValue().equals(String.format("%s [%d]", quote.gameName(), quote.gameId())))
 					.toList();
 			grid.setItems(shown);
+			shown.forEach(quote -> grid.setDetailsVisible(quote, true));
 			count.setText(String.format("%d angezeigt, %d von %d Fundstellen gespeichert (eigene Nachrichten zuerst)",
 					shown.size(), quotes.size(), deep.strategyQuotesTotal()));
 		};
