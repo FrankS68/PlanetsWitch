@@ -61,7 +61,10 @@ public class AnalysisTabs extends TabSheet {
 				() -> createPlayerContent(player));
 	}
 
-	/** overview and, built when first selected, the deeper analysis of communication and play style */
+	/**
+	 * overview and, built when first selected, the deeper analysis of communication and play style
+	 * and the messages that mention strategies
+	 */
 	private Component createPlayerContent(PlayerAnalysis player) {
 		TabSheet sheet = new TabSheet();
 		sheet.setWidthFull();
@@ -69,11 +72,17 @@ public class AnalysisTabs extends TabSheet {
 		Div deep = new Div();
 		deep.setWidthFull();
 		Tab deepTab = sheet.add("Vertiefung", deep);
-		deepTab.setTooltipText("Kommunikation, Spielverhalten und Erwähnungen von Strategien");
+		deepTab.setTooltipText("Kommunikation und Spielverhalten");
+		StrategyQuotesPanel quotes = new StrategyQuotesPanel(player.username(), analysisService);
+		Tab quotesTab = sheet.add("Erwähnungen", quotes);
+		quotesTab.setTooltipText("Nachrichten, die Pläne und Strategien erwähnen");
 		sheet.addSelectedChangeListener(event -> {
 			if (event.getSelectedTab() == deepTab && deep.getChildren().findAny().isEmpty()) {
 				deep.add(new PlayerDeepAnalysisPanel(player.username(), analysisService, questionService, requestService,
 						this::open));
+			}
+			else if (event.getSelectedTab() == quotesTab) {
+				quotes.refresh();
 			}
 		});
 		return sheet;
