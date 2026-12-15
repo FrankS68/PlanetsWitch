@@ -14,7 +14,6 @@ import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
-import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.grid.ColumnTextAlign;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.GridVariant;
@@ -26,8 +25,6 @@ import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
-import com.vaadin.flow.component.select.Select;
-import com.vaadin.flow.data.renderer.LitRenderer;
 import com.vaadin.flow.router.RouterLink;
 import com.vaadin.flow.shared.Registration;
 
@@ -40,16 +37,14 @@ import de.witchcafe.planets.GameAnalysisService;
 import de.witchcafe.planets.PlayerDeepAnalysis;
 import de.witchcafe.planets.PlayerDeepAnalysis.Behaviour;
 import de.witchcafe.planets.PlayerDeepAnalysis.DeepGame;
-import de.witchcafe.planets.PlayerDeepAnalysis.StrategyQuote;
 
 /**
  * The tab "Vertiefung" of the player analysis (tools/player_deep_analysis.py): how the player
- * communicates and plays in the last games, the messages that mention plans and strategies, and
- * Aletheia's notes. A click on a game opens its game analysis.
+ * communicates and plays in the last games, and Aletheia's notes. A click on a game opens its game
+ * analysis. The messages that mention plans and strategies are in {@link StrategyQuotesPanel}.
  */
 class PlayerDeepAnalysisPanel extends VerticalLayout {
 
-	private static final String ALL_KEYWORDS = "alle Stichworte";
 	private static final String POLLS = "dossier-polls";
 
 	private final String username;
@@ -142,9 +137,6 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 		add(new H4("Spielverhalten"));
 		add(new Span(summarizeBehaviour(games)));
 		add(createBehaviourGrid(games));
-
-		add(new H4("Erwähnungen von Plänen und Strategien"));
-		add(createQuotes(deep));
 	}
 
 	/** button for a run of Aletheia on this dossier alone, with the state of the last request */
@@ -318,7 +310,7 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 		return value == null ? "–" : String.valueOf(value);
 	}
 
-	private <T> Grid<T> createGrid() {
+	static <T> Grid<T> createGrid() {
 		Grid<T> grid = new Grid<>();
 		grid.addThemeVariants(GridVariant.LUMO_COMPACT, GridVariant.LUMO_ROW_STRIPES);
 		grid.setAllRowsVisible(true);
@@ -383,60 +375,5 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 		}).setHeader("Tech 10 in Zug (Rumpf/Antrieb/Strahl/Torpedo)").setAutoWidth(true);
 		grid.setItems(games);
 		return grid;
-	}
-
-	private VerticalLayout createQuotes(PlayerDeepAnalysis deep) {
-		List<StrategyQuote> quotes = deep.strategyQuotes();
-		Checkbox ownOnly = new Checkbox("nur eigene Nachrichten");
-		Select<String> keyword = new Select<>();
-		keyword.setLabel("Stichwort");
-		keyword.setItems(java.util.stream.Stream.concat(java.util.stream.Stream.of(ALL_KEYWORDS),
-				quotes.stream().flatMap(quote -> quote.keywords().stream()).distinct().sorted()).toList());
-		keyword.setValue(ALL_KEYWORDS);
-		Select<String> game = new Select<>();
-		game.setLabel("Spiel");
-		game.setItems(java.util.stream.Stream.concat(java.util.stream.Stream.of("alle Spiele"),
-				quotes.stream().map(quote -> String.format("%s [%d]", quote.gameName(), quote.gameId())).distinct()).toList());
-		game.setValue("alle Spiele");
-		Span count = new Span();
-
-		Grid<StrategyQuote> grid = createGrid();
-		grid.setAllRowsVisible(false);
-		grid.setHeight("40em");
-		grid.addThemeVariants(GridVariant.LUMO_WRAP_CELL_CONTENT);
-		grid.addColumn(quote -> String.format("%s [%d]", quote.gameName(), quote.gameId())).setHeader("Spiel").setAutoWidth(true).setFlexGrow(0);
-		grid.addColumn(StrategyQuote::turn).setHeader("Zug").setAutoWidth(true).setFlexGrow(0);
-		grid.addColumn(quote -> ("out".equals(quote.direction()) ? "an " : "von ") + String.join(", ", quote.with()))
-				.setHeader("Richtung").setWidth("12em").setFlexGrow(0);
-		grid.addColumn(quote -> String.join(", ", quote.keywords())).setHeader("Stichworte").setFlexGrow(1);
-		// the message itself gets the full width below its row, always open
-		grid.setItemDetailsRenderer(LitRenderer.<StrategyQuote>of(
-				"<div style=\"padding: 0 var(--lumo-space-m) var(--lumo-space-s); white-space: normal\">${item.text}</div>")
-				.withProperty("text", StrategyQuote::text));
-		grid.setDetailsVisibleOnClick(false);
-
-		Runnable filter = () -> {
-			List<StrategyQuote> shown = quotes.stream()
-					.filter(quote -> !ownOnly.getValue() || "out".equals(quote.direction()))
-					.filter(quote -> ALL_KEYWORDS.equals(keyword.getValue()) || quote.keywords().contains(keyword.getValue()))
-					.filter(quote -> "alle Spiele".equals(game.getValue())
-							|| game.getValue().equals(String.format("%s [%d]", quote.gameName(), quote.gameId())))
-					.toList();
-			grid.setItems(shown);
-			shown.forEach(quote -> grid.setDetailsVisible(quote, true));
-			count.setText(String.format("%d angezeigt, %d von %d Fundstellen gespeichert (eigene Nachrichten zuerst)",
-					shown.size(), quotes.size(), deep.strategyQuotesTotal()));
-		};
-		ownOnly.addValueChangeListener(event -> filter.run());
-		keyword.addValueChangeListener(event -> filter.run());
-		game.addValueChangeListener(event -> filter.run());
-		filter.run();
-
-		HorizontalLayout filters = new HorizontalLayout(game, keyword, ownOnly, count);
-		filters.setAlignItems(FlexComponent.Alignment.BASELINE);
-		VerticalLayout layout = new VerticalLayout(new Span("Nachrichten mit mehreren Stichworten zu Allianzen, Krieg, "
-				+ "Grenzen, Handel, Zielen und Plänen – eine Vorauswahl, die Bewertung schreibt Aletheia."), filters, grid);
-		layout.setPadding(false);
-		return layout;
 	}
 }
