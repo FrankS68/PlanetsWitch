@@ -550,6 +550,19 @@ window.drawembedded = function() {
 
 	private String createSetup() {
 		return """
+// opens a context menu at the mouse pointer. "fixed" does not always count from the window: the split
+// layout around the view (while an analysis tab is open) has "contain: layout" and becomes the origin,
+// so the menu is first put at 0/0 to measure where that is
+window.openMenuAt = function(menu, event) {
+	menu.style.position = 'fixed';
+	menu.style.left = '0px';
+	menu.style.top = '0px';
+	menu.style.display = 'block';
+	const origin = menu.getBoundingClientRect();
+	menu.style.left = (event.clientX - origin.left) + 'px';
+	menu.style.top = (event.clientY - origin.top) + 'px';
+}
+
 window.setupContextMenu = function() {
     const viz = window.visualisation.getVisualisation();
     
@@ -574,20 +587,12 @@ window.setupContextMenu = function() {
 		        	if (selectedNodeData.type == 'Player'){
 						console.log("Player Knoten gefunden!", nodeId);
 						gameMenu.style.display = 'none';
-			            playerMenu.style.display = 'block';
-			            playerMenu.style.position = 'fixed';
-			            // Wir nehmen die echten Bildschirm-Koordinaten vom Event
-			            playerMenu.style.left = params.event.clientX + 'px';
-			            playerMenu.style.top = params.event.clientY + 'px';
+						openMenuAt(playerMenu, params.event);
 		        	}
 		        	else if (selectedNodeData.type == 'Game'){
 						console.log("Game Knoten gefunden!", nodeId);
 						playerMenu.style.display = 'none';
-			            gameMenu.style.display = 'block';
-			            gameMenu.style.position = 'fixed';
-			            // Wir nehmen die echten Bildschirm-Koordinaten vom Event
-			            gameMenu.style.left = params.event.clientX + 'px';
-			            gameMenu.style.top = params.event.clientY + 'px';
+						openMenuAt(gameMenu, params.event);
 		        	}
 		        	else{
 						console.log("unbekannten Knoten gefunden!", nodeId);
