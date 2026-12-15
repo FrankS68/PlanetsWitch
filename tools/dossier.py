@@ -1,4 +1,6 @@
-"""Helper for Aletheia to answer the questions of the player dossiers (deep player analyses).
+"""Reads and writes the player dossiers (deep player analyses) for the answers of Aletheia.
+
+tools/dossier_run.py uses it to work on one dossier; the commands are for a look by hand.
 
   python3 -I tools/dossier.py todo [--max 3]
       dossiers that need work, most urgent first: outdated answers or notes (new games came in
@@ -23,6 +25,7 @@ from pathlib import Path
 
 ANALYSIS_DIR = Path(__file__).resolve().parent.parent / "data" / "analysis"
 TEXT_LIMIT = 240
+MAX_MESSAGES = 250
 
 
 def load(path):
@@ -59,7 +62,8 @@ def notes_state(dossier):
     return "current" if dossier.get("notesDataSince") == dossier.get("dataSince") else "outdated"
 
 
-def todo(args):
+def find_work():
+    """dossiers that need work, most urgent first"""
     open_questions = questions()
     work = []
     for path in sorted(ANALYSIS_DIR.glob("player-*-deep.json")):
@@ -73,7 +77,14 @@ def todo(args):
                      "notes": notes, "open": [q["id"] for q, state in todo_questions if state == "open"],
                      "outdated": [q["id"] for q, state in todo_questions if state == "outdated"],
                      "_priority": (0 if outdated else 1, dossier.get("dataSince") or "")})
-    work.sort(key=lambda entry: entry.pop("_priority"))
+    work.sort(key=lambda entry: entry["_priority"])
+    for entry in work:
+        del entry["_priority"]
+    return work
+
+
+def todo(args):
+    work = find_work()
     print(json.dumps({"dossiersNeedingWork": len(work), "next": work[:args.max]}, ensure_ascii=False, indent=1))
 
 
@@ -82,9 +93,10 @@ def short(text):
     return text if len(text) <= TEXT_LIMIT else text[:TEXT_LIMIT] + " …"
 
 
-def context(args):
-    dossier = load(dossier_path(args.username))
-    todo_questions = pending(dossier, questions())
+def build_context(username, max_messages=MAX_MESSAGES, everything=False):
+    """what is needed to answer; everything: all active questions and the notes, also current ones"""
+    dossier = load(dossier_path(username))
+    todo_questions = [(q, "renew") for q in questions()] if everything else pending(dossier, questions())
     messages = []
     for game in dossier["games"]:
         path = ANALYSIS_DIR / ("game%d-slot%d.json" % (game["gameId"], game["slot"]))
@@ -99,25 +111,32 @@ def context(args):
                              "text": short(message["text"])})
     own = [m for m in messages if m["dir"] == "out"]
     others = [m for m in messages if m["dir"] == "in"]
-    # all of the player's own messages first, the incoming ones fill up the rest
-    chosen = own[:args.max_messages] + others[:max(0, args.max_messages - len(own))]
+    # both sides of the conversation: up to 60 % own messages, more if few came in; longest first,
+    # because the short ones ("ok", "thanks") say least
+    own_count = max(max_messages * 6 // 10, max_messages - len(others))
+    chosen = sorted(own, key=lambda m: -len(m["text"]))[:own_count]
+    chosen += sorted(others, key=lambda m: -len(m["text"]))[:max_messages - len(chosen)]
     chosen.sort(key=lambda m: (m["game"], m["turn"]))
-    print(json.dumps({
+    return {
         "username": dossier["username"], "dataSince": dossier.get("dataSince"),
-        "notes": {"state": notes_state(dossier), "current": dossier.get("notes", [])},
+        "notes": {"state": "renew" if everything else notes_state(dossier), "current": dossier.get("notes", [])},
         "questions": [{"id": q["id"], "text": q["text"], "state": state} for q, state in todo_questions],
         "games": [{key: game[key] for key in ("gameId", "gameName", "race", "outcome", "players",
                                               "communication", "behaviour")} for game in dossier["games"]],
         "strategyQuotes": [{key: quote[key] for key in ("gameId", "turn", "direction", "with", "keywords")}
                            | {"text": short(quote["text"])} for quote in dossier.get("strategyQuotes", [])[:30]],
         "messages": {"own": len(own), "incoming": len(others), "shown": len(chosen), "list": chosen},
-    }, ensure_ascii=False, indent=1))
+    }
 
 
-def write(args):
-    path = dossier_path(args.username)
+def context(args):
+    print(json.dumps(build_context(args.username, args.max_messages), ensure_ascii=False, indent=1))
+
+
+def save(username, given):
+    """stores {"answers": {id: text}, "notes": [...]} in the dossier and returns a summary"""
+    path = dossier_path(username)
     dossier = load(path)
-    given = json.load(sys.stdin)
     known = {q["id"] for q in questions()}
     today = date.today().isoformat()
     answers = {answer["questionId"]: answer for answer in dossier.get("answers", [])}
@@ -135,9 +154,13 @@ def write(args):
     temp = path.with_suffix(".tmp")
     temp.write_text(json.dumps(dossier, ensure_ascii=False, indent=1), encoding="utf-8")
     temp.replace(path)
-    print(json.dumps({"written": str(path), "answers": len(given.get("answers", {})) - len(unknown),
+    return {"written": str(path), "answers": len(given.get("answers", {})) - len(unknown),
                       "unknownQuestions": unknown, "notes": bool(given.get("notes")),
-                      "stillPending": [q["id"] for q, _ in pending(dossier, questions())]}, ensure_ascii=False))
+                      "stillPending": [q["id"] for q, _ in pending(dossier, questions())]}
+
+
+def write(args):
+    print(json.dumps(save(args.username, json.load(sys.stdin)), ensure_ascii=False))
 
 
 def main():
@@ -149,7 +172,7 @@ def main():
     todo_parser.add_argument("--max", type=int, default=3)
     context_parser = commands.add_parser("context")
     context_parser.add_argument("username")
-    context_parser.add_argument("--max-messages", type=int, default=250)
+    context_parser.add_argument("--max-messages", type=int, default=MAX_MESSAGES)
     write_parser = commands.add_parser("write")
     write_parser.add_argument("username")
     args = parser.parse_args()

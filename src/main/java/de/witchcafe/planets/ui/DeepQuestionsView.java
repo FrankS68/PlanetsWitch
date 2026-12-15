@@ -62,7 +62,8 @@ public class DeepQuestionsView extends VerticalLayout implements BeforeEnterObse
 				+ "Die automatischen beantworten die Zahlen der Auswertung, die übrigen beantwortet Aletheia aus den "
 				+ "Nachrichten und Spielverläufen. Die App frischt die Dossiers jeden Morgen um 05:30 mit neu beendeten "
 				+ "Spielen auf. Aletheia beantwortet bei ihrem täglichen Lauf um 09:30 neue Fragen und erneuert "
-				+ "veraltete Antworten, höchstens 3 Dossiers pro Lauf."));
+				+ "veraltete Antworten, höchstens 3 Dossiers pro Lauf. Für ein einzelnes Dossier startest du sie mit "
+				+ "dem Knopf im Tab „Vertiefung“."));
 		dossiersLine.getStyle().set("color", "var(--lumo-secondary-text-color)");
 		add(dossiersLine);
 

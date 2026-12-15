@@ -1,13 +1,19 @@
 package de.witchcafe.planets.ui;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import com.vaadin.flow.component.AttachEvent;
+import com.vaadin.flow.component.ComponentUtil;
+import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.grid.ColumnTextAlign;
 import com.vaadin.flow.component.grid.Grid;
@@ -22,9 +28,12 @@ import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.select.Select;
 import com.vaadin.flow.router.RouterLink;
+import com.vaadin.flow.shared.Registration;
 
 import de.witchcafe.planets.DeepQuestion;
 import de.witchcafe.planets.DeepQuestionService;
+import de.witchcafe.planets.DossierRequestService;
+import de.witchcafe.planets.DossierRequestService.Request;
 import de.witchcafe.planets.GameAnalysis;
 import de.witchcafe.planets.GameAnalysisService;
 import de.witchcafe.planets.PlayerDeepAnalysis;
@@ -40,18 +49,23 @@ import de.witchcafe.planets.PlayerDeepAnalysis.StrategyQuote;
 class PlayerDeepAnalysisPanel extends VerticalLayout {
 
 	private static final String ALL_KEYWORDS = "alle Stichworte";
+	private static final String POLLS = "dossier-polls";
 
 	private final String username;
 	private final GameAnalysisService service;
 	private final DeepQuestionService questionService;
+	private final DossierRequestService requestService;
 	private final Consumer<GameAnalysis> openGame;
+	/** ends the waiting for the open request, if there is one */
+	private Runnable waiting;
 
 	/** openGame opens a game analysis (e.g. as another tab), may be null */
 	PlayerDeepAnalysisPanel(String username, GameAnalysisService service, DeepQuestionService questionService,
-			Consumer<GameAnalysis> openGame) {
+			DossierRequestService requestService, Consumer<GameAnalysis> openGame) {
 		this.username = username;
 		this.service = service;
 		this.questionService = questionService;
+		this.requestService = requestService;
 		this.openGame = openGame;
 		setPadding(false);
 		service.findDeep(username).ifPresentOrElse(this::show, this::showMissing);
@@ -69,11 +83,13 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 		run.setDisableOnClick(true);
 		run.addClickListener(event -> {
 			UI ui = UI.getCurrent();
-			ui.setPollInterval(2000);
+			poll(ui, 1);
 			run.setText("Läuft …");
 			new Thread(() -> {
 				String error = null;
 				try {
+					// first the overview: it brings the list of finished games
+					service.runPlayerAnalysis(username);
 					service.runPlayerDeepAnalysis(username);
 				}
 				catch (Exception exc) {
@@ -81,7 +97,7 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 				}
 				String failure = error;
 				ui.access(() -> {
-					ui.setPollInterval(-1);
+					poll(ui, -1);
 					if (failure != null) {
 						Notification.show("Vertiefung fehlgeschlagen: " + failure, 8000, Notification.Position.MIDDLE);
 						run.setText(label);
@@ -99,14 +115,14 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 		removeAll();
 		List<DeepGame> games = deep.games();
 		HorizontalLayout header = new HorizontalLayout(new H3("Kommunikation und Spielverhalten"),
-				new Span(String.format("%d Spiele, Stand %s", games.size(), deep.generated())), createRunButton("Neu laden"));
+				new Span(String.format("%d Spiele, Stand %s", games.size(), deep.generated())), createRunButton("Nur Zahlen neu laden"));
 		header.setAlignItems(FlexComponent.Alignment.BASELINE);
-		add(header);
+		add(header, createRequestRow(deep));
 
 		add(new H4("Einschätzung von Aletheia"));
 		if (deep.notes() == null || deep.notes().isEmpty()) {
-			add(new Span("Noch keine. Aletheia schreibt sie bei einem ihrer nächsten täglichen Läufe, zusammen mit den "
-					+ "Antworten auf die Fragen."));
+			add(new Span("Noch keine. Aletheia schreibt sie bei ihrem nächsten Lauf für dieses Dossier, zusammen mit "
+					+ "den Antworten auf die Fragen."));
 		}
 		else {
 			if (deep.notesDataSince() == null || !deep.notesDataSince().equals(deep.dataSince())) {
@@ -128,6 +144,107 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 
 		add(new H4("Erwähnungen von Plänen und Strategien"));
 		add(createQuotes(deep));
+	}
+
+	/** button for a run of Aletheia on this dossier alone, with the state of the last request */
+	private HorizontalLayout createRequestRow(PlayerDeepAnalysis deep) {
+		boolean pending = deep.notes() == null || deep.notes().isEmpty() || !Objects.equals(deep.notesDataSince(), deep.dataSince())
+				|| questionService.findAll().stream().filter(question -> question.active() && !question.isAuto())
+						.anyMatch(question -> deep.answer(question.id()).filter(deep::isCurrent).isEmpty());
+		Span state = new Span();
+		state.getStyle().set("color", "var(--lumo-secondary-text-color)");
+		Button start = new Button(pending ? "Aletheia jetzt antworten lassen" : "Alle Antworten erneuern");
+		start.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+		start.setTooltipText("Holt neue Spiele und lässt Aletheia nur dieses Dossier bearbeiten, dauert ein paar Minuten");
+		Runnable showState = () -> {
+			Optional<Request> request = requestService.find(username);
+			start.setEnabled(request.filter(Request::isOpen).isEmpty());
+			state.setText(request.map(PlayerDeepAnalysisPanel::describe).orElse(""));
+		};
+		showState.run();
+		start.addClickListener(event -> {
+			try {
+				requestService.request(username, !pending);
+				showState.run();
+				waitForRequest(showState);
+			}
+			catch (IOException exc) {
+				Notification.show("Auftrag nicht gespeichert: " + exc.getMessage(), 8000, Notification.Position.MIDDLE);
+			}
+		});
+		HorizontalLayout row = new HorizontalLayout(start, state);
+		row.setAlignItems(FlexComponent.Alignment.BASELINE);
+		if (requestService.find(username).filter(Request::isOpen).isPresent()) {
+			waitForRequest(showState);
+		}
+		return row;
+	}
+
+	/** follows the open request and shows the dossier again when it is finished */
+	private void waitForRequest(Runnable showState) {
+		if (waiting != null) {
+			waiting.run();
+		}
+		UI ui = UI.getCurrent();
+		poll(ui, 1);
+		Registration[] registrations = new Registration[2];
+		boolean[] stopped = { false };
+		Runnable stop = () -> {
+			if (!stopped[0]) {
+				stopped[0] = true;
+				poll(ui, -1);
+				registrations[0].remove();
+				registrations[1].remove();
+			}
+		};
+		registrations[0] = ui.addPollListener(event -> {
+			if (requestService.find(username).filter(Request::isOpen).isPresent()) {
+				showState.run();
+				return;
+			}
+			stop.run();
+			service.findDeep(username).ifPresentOrElse(this::show, this::showMissing);
+		});
+		registrations[1] = ui.addDetachListener(event -> stop.run());
+		waiting = stop;
+	}
+
+	@Override
+	protected void onDetach(DetachEvent event) {
+		if (waiting != null) {
+			waiting.run();
+			waiting = null;
+		}
+	}
+
+	/** the panel comes back when the user navigates: show what happened meanwhile */
+	@Override
+	protected void onAttach(AttachEvent event) {
+		if (!event.isInitialAttach()) {
+			service.findDeep(username).ifPresentOrElse(this::show, this::showMissing);
+		}
+	}
+
+	private static String describe(Request request) {
+		return switch (request.state()) {
+		case "waiting" -> String.format("Auftrag von %s wartet, er startet innerhalb einer Minute, sobald kein anderer läuft.",
+				time(request.requested()));
+		case "running" -> String.format("Aletheia arbeitet seit %s daran …", time(request.started()));
+		case "done" -> String.format("Letzter Lauf am %s: %s", time(request.finished()), request.message());
+		default -> String.format("Lauf am %s fehlgeschlagen: %s", time(request.finished()), request.message());
+		};
+	}
+
+	private static String time(String timestamp) {
+		return timestamp == null ? "?" : timestamp.replace('T', ' ').substring(0, Math.min(16, timestamp.length()));
+	}
+
+	/** several open dossiers can wait at the same time, so the UI polls until the last one is done */
+	private static void poll(UI ui, int change) {
+		Integer before = (Integer) ComponentUtil.getData(ui, POLLS);
+		int polls = Math.max(0, (before == null ? 0 : before) + change);
+		ComponentUtil.setData(ui, POLLS, polls);
+		ui.setPollInterval(polls > 0 ? 2000 : -1);
 	}
 
 	/** Aletheia's answers to the active questions, with a link to the questions page */

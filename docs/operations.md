@@ -46,6 +46,26 @@ Ablauf und Rollen: ADR 0002 (Cron auf Spiekeroog), ADR 0004 (Fragen sind Informa
 ADR 0005 (Aletheia übernimmt Urania). Urania läuft seit 2026-11-19 nicht mehr; ihr Prompt und
 `~/agenten/urania` liegen noch auf dem Pi.
 
+## Dossiers (Vertiefung)
+
+`tools/dossier_run.py` bearbeitet genau ein Dossier: Zahlen auffrischen, Claude ohne Werkzeuge die
+offenen Fragen beantworten lassen, speichern. Es läuft auf dem Host, weil es `claude` braucht.
+
+```bash
+ssh spiekeroog 'cd ~/planetswitch && python3 -I tools/dossier_run.py run <spieler>'        # von Hand
+ssh spiekeroog 'cd ~/planetswitch && python3 -I tools/dossier_run.py run <spieler> --all'  # auch Aktuelles neu
+```
+
+Der Knopf im Tab „Vertiefung“ und Aletheias Tageslauf legen nur Aufträge in `data/dossier-requests/`
+ab. Abgearbeitet werden sie jede Minute von der Crontab (ohne Auftrag kein Claude-Aufruf):
+
+```
+* * * * * cd $HOME/planetswitch && python3 -I tools/dossier_run.py work >> $HOME/agenten/logs/dossier-work.log 2>&1
+```
+
+Aus der App sind höchstens 5 Läufe pro Tag möglich (`DAILY_LIMIT`). Alle Läufe mit Dauer und Tokens
+stehen in `data/dossier-requests/runs.jsonl`.
+
 ## Logbücher
 
 Die Agentinnen haben kein Gedächtnis zwischen Läufen; ihr Stand liegt in Claude-Docs
