@@ -18,6 +18,7 @@ import com.vaadin.flow.spring.annotation.UIScope;
 
 import de.witchcafe.planets.GameAnalysis;
 import de.witchcafe.planets.DeepQuestionService;
+import de.witchcafe.planets.DossierRequestService;
 import de.witchcafe.planets.GameAnalysisService;
 import de.witchcafe.planets.PlayerAnalysis;
 
@@ -36,10 +37,13 @@ public class AnalysisTabs extends TabSheet {
 
 	private final GameAnalysisService analysisService;
 	private final DeepQuestionService questionService;
+	private final DossierRequestService requestService;
 
-	AnalysisTabs(GameAnalysisService analysisService, DeepQuestionService questionService) {
+	AnalysisTabs(GameAnalysisService analysisService, DeepQuestionService questionService,
+			DossierRequestService requestService) {
 		this.analysisService = analysisService;
 		this.questionService = questionService;
+		this.requestService = requestService;
 		setSizeFull();
 	}
 
@@ -68,7 +72,8 @@ public class AnalysisTabs extends TabSheet {
 		deepTab.setTooltipText("Kommunikation, Spielverhalten und Erwähnungen von Strategien");
 		sheet.addSelectedChangeListener(event -> {
 			if (event.getSelectedTab() == deepTab && deep.getChildren().findAny().isEmpty()) {
-				deep.add(new PlayerDeepAnalysisPanel(player.username(), analysisService, questionService, this::open));
+				deep.add(new PlayerDeepAnalysisPanel(player.username(), analysisService, questionService, requestService,
+						this::open));
 			}
 		});
 		return sheet;
