@@ -47,7 +47,7 @@ import de.witchcafe.planets.OfficerSnapshotRepository;
 @Menu(order = -1, icon = "vaadin:trophy", title = "Top Officers")
 public class TopOfficerChartView extends VerticalLayout {
 
-	private static final String[] RACES = {
+	static final String[] RACES = {
 			"", "Solar Federation", "Lizard Alliance", "Empire of the Birds", "Hordes of Fury",
 			"Privateer Bands", "Cyborg", "Crystal Confederation", "Evil Empire",
 			"Robotic Imperium", "Rebel Confederation", "Missing Colonies of Man", "Horwasp Plague"
