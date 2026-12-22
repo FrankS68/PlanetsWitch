@@ -233,7 +233,7 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 	}
 
 	/** several open dossiers can wait at the same time, so the UI polls until the last one is done */
-	private static void poll(UI ui, int change) {
+	static void poll(UI ui, int change) {
 		Integer before = (Integer) ComponentUtil.getData(ui, POLLS);
 		int polls = Math.max(0, (before == null ? 0 : before) + change);
 		ComponentUtil.setData(ui, POLLS, polls);
