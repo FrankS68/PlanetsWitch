@@ -51,7 +51,7 @@ class GameListView extends Main implements BeforeEnterObserver {
 	private String playerFilter;
 	private final HorizontalLayout filterInfo = new HorizontalLayout();
 
-    GameListView(GamesService gamesService) {
+    GameListView(GamesService gamesService, AnalysisTabs analysisTabs) {
         this.gamesService = gamesService;
 
         gameGrid = new Grid<>(Game.class);
@@ -126,8 +126,9 @@ class GameListView extends Main implements BeforeEnterObserver {
             
             RouterLink reportLink = getReportLink(item, "Game Scores");
             reportLink.setEnabled(item.getScoresLoaded());
-			RouterLink detailsLink = getDetailsLink(item, "Game Details");
-			detailsLink.setEnabled(item.getDetailsLoaded());
+			Button detailsLink = new Button("Game Details",
+					event -> analysisTabs.openGame(item.getGameId(), item.getName()));
+			detailsLink.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
 			actions.add(
             		detailsLink,
             		getEventsLink(item, "Game Events"),
@@ -140,6 +141,7 @@ class GameListView extends Main implements BeforeEnterObserver {
             
             return actions;
         }).setHeader("Optionen").setFlexGrow(50).setWidth("0px");
+        gameGrid.addItemClickListener(event -> analysisTabs.openGame(event.getItem().getGameId(), event.getItem().getName()));
         gameGrid.setSizeFull();
 
         setSizeFull();
@@ -187,15 +189,6 @@ class GameListView extends Main implements BeforeEnterObserver {
 		        // ,new RouteParam("gameType", type)
 		    );
 		RouterLink link = new RouterLink(titles, ScoreListView.class,params);
-		return link;
-	}
-
-	private RouterLink getDetailsLink(Game item,String titles) {
-		RouteParameters params = new RouteParameters(
-		        new RouteParam("gameId", item.getGameId())
-		        // ,new RouteParam("gameType", type)
-		    );
-		RouterLink link = new RouterLink(titles, GameDetailsView.class,params);
 		return link;
 	}
 

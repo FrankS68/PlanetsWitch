@@ -25,8 +25,6 @@ import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
-import com.vaadin.flow.router.RouteParameters;
-import com.vaadin.flow.router.RouterLink;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
 
 import de.witchcafe.planets.PlayerPairService;
@@ -54,7 +52,7 @@ public class PlayerPairsView extends VerticalLayout implements BeforeEnterObserv
 	private final H4 gamesTitle = new H4();
 	private final Grid<SharedGame> gameGrid = new Grid<>();
 
-	PlayerPairsView(PlayerPairService pairService) {
+	PlayerPairsView(PlayerPairService pairService, AnalysisTabs analysisTabs) {
 		this.pairService = pairService;
 
 		minGames.setMin(1);
@@ -80,8 +78,9 @@ public class PlayerPairsView extends VerticalLayout implements BeforeEnterObserv
 
 		gameGrid.addColumn(game -> game.datecreated() == null ? "" : game.datecreated().substring(0, 10))
 				.setHeader("Erstellt").setAutoWidth(true).setFlexGrow(0);
-		gameGrid.addComponentColumn(game -> new RouterLink(String.format("%s [%s]", game.name(), game.gameId()),
-				GameDetailsView.class, new RouteParameters("gameId", game.gameId()))).setHeader("Spiel").setAutoWidth(true);
+		gameGrid.addColumn(game -> String.format("%s [%s]", game.name(), game.gameId())).setHeader("Spiel")
+				.setTooltipGenerator(game -> "Klick öffnet die Details rechts als Tab").setAutoWidth(true);
+		gameGrid.addItemClickListener(event -> analysisTabs.openGame(event.getItem().gameId(), event.getItem().name()));
 		gameGrid.addColumn(SharedGame::statusname).setHeader("Status").setAutoWidth(true);
 		gameGrid.addColumn(SharedGame::turn).setHeader("Zug").setAutoWidth(true);
 		gameGrid.addColumn(SharedGame::raceA).setHeader("Rasse A").setAutoWidth(true);

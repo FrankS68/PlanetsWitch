@@ -20,10 +20,12 @@ import de.witchcafe.planets.GameAnalysis;
 import de.witchcafe.planets.DeepQuestionService;
 import de.witchcafe.planets.DossierRequestService;
 import de.witchcafe.planets.GameAnalysisService;
+import de.witchcafe.planets.GamesService;
 import de.witchcafe.planets.PlayerAnalysis;
+import de.witchcafe.planets.PlayerMatrixService;
 
 /**
- * The player and game analyses opened so far, shown as tabs to the right of the main view
+ * The player analyses, game details and game analyses opened so far, shown as tabs to the right of the main view
  * (see MainLayout). A tab stays open while the user navigates and is only closed by its X.
  */
 @SpringComponent
@@ -38,12 +40,16 @@ public class AnalysisTabs extends TabSheet {
 	private final GameAnalysisService analysisService;
 	private final DeepQuestionService questionService;
 	private final DossierRequestService requestService;
+	private final GamesService gamesService;
+	private final PlayerMatrixService matrixService;
 
 	AnalysisTabs(GameAnalysisService analysisService, DeepQuestionService questionService,
-			DossierRequestService requestService) {
+			DossierRequestService requestService, GamesService gamesService, PlayerMatrixService matrixService) {
 		this.analysisService = analysisService;
 		this.questionService = questionService;
 		this.requestService = requestService;
+		this.gamesService = gamesService;
+		this.matrixService = matrixService;
 		setSizeFull();
 	}
 
@@ -92,6 +98,14 @@ public class AnalysisTabs extends TabSheet {
 		open("game:" + analysis.gameId() + ":" + analysis.slot(),
 				String.format("%s [%d]", analysis.username(), analysis.gameId()), analysis.getLabel(),
 				() -> new GameAnalysisPanel(analysis));
+	}
+
+	/** the details of any game, with links to its analyses if there are some */
+	public void openGame(String gameId, String name) {
+		open("details:" + gameId, name == null || name.isBlank() ? gameId : name, String.format("Spiel %s [%s]",
+				name == null ? "" : name, gameId),
+				() -> new GameDetailsPanel(gameId, gamesService, analysisService, matrixService,
+						this::open));
 	}
 
 	/** selects the tab if it is already open, otherwise adds it */
