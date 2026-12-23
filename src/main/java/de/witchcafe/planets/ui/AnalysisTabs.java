@@ -110,7 +110,7 @@ public class AnalysisTabs extends TabSheet {
 
 	/** the post mortem of one player in a finished game; the tab offers to create it if there is none */
 	public void openPostmortem(long gameId, int slot, String username) {
-		open("postmortem:" + gameId + ":" + slot, "Post-mortem " + username,
+		open("postmortem:" + gameId + ":" + slot + ":" + username, "Post-mortem " + username,
 				String.format("Post-mortem von %s in Spiel %d", username, gameId),
 				() -> new PostmortemPanel(gameId, slot, username, analysisService, requestService, this::open));
 	}

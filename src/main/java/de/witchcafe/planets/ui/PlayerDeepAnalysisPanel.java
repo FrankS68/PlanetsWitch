@@ -322,7 +322,7 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 		grid.addColumn(DeepGame::race).setHeader("Rasse").setAutoWidth(true);
 		grid.addColumn(DeepGame::outcome).setHeader("Ergebnis").setAutoWidth(true);
 		if (openGame != null) {
-			grid.addItemClickListener(event -> service.find(event.getItem().gameId(), event.getItem().slot())
+			grid.addItemClickListener(event -> service.find(event.getItem().gameId(), event.getItem().slot(), username)
 					.ifPresent(openGame));
 			grid.getColumns().get(0).setTooltipGenerator(game -> "Klick öffnet die Spielanalyse");
 		}

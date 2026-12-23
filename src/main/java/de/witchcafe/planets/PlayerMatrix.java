@@ -12,7 +12,7 @@ import java.util.stream.Collectors;
  * Who of the players of one game has played with whom before.
  *
  * @param histories    account id to account history; players whose history could not be loaded are missing
- * @param skippedSlots slots without a known account (eliminated, open or anonymous)
+ * @param skippedSlots slots without a known account (open or anonymous)
  */
 public record PlayerMatrix(String gameId, String gameName, List<Participant> participants,
 		Map<String, List<GameHistory>> histories, int skippedSlots) {

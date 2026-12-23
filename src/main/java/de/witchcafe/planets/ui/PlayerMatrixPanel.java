@@ -77,7 +77,7 @@ class PlayerMatrixPanel extends VerticalLayout {
 			return;
 		}
 		add(new Span("Zahl der früheren und anderen laufenden Spiele, in denen beide zur selben Zeit dabei waren. "
-				+ "Ob sie dort verbündet waren, sagt die Zahl nicht."));
+				+ "Ob sie dort verbündet waren, sagt die Zahl nicht. Auch ausgeschiedene und abgelöste Spieler sind dabei."));
 		List<String> notes = new ArrayList<>();
 		List<String> missing = matrix.participants().stream().filter(player -> !matrix.hasHistory(player))
 				.map(Participant::username).toList();
@@ -85,7 +85,7 @@ class PlayerMatrixPanel extends VerticalLayout {
 			notes.add("Historie nicht ladbar (im Raster „?“): " + String.join(", ", missing));
 		}
 		if (matrix.skippedSlots() > 0) {
-			notes.add(String.format("%d Slots ohne bekannten Spieler fehlen (ausgeschieden, frei oder anonym)",
+			notes.add(String.format("%d Slots ohne bekannten Spieler fehlen (frei oder anonym)",
 					matrix.skippedSlots()));
 		}
 		notes.forEach(note -> add(new Span(note)));

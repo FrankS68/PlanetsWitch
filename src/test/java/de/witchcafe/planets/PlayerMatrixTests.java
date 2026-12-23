@@ -94,6 +94,16 @@ class PlayerMatrixTests {
 		List<?> slots = (List<?>) json("""
 				{"players":[{"accountid":1,"username":"anna","raceid":9},{"accountid":0,"username":"open","raceid":1},
 				{"accountid":7,"username":"dead","raceid":3},{"accountid":2,"username":"bert","raceid":2}]}""").get("players");
-		assertEquals(List.of(ANNA, BERT), PlayerMatrixService.parseParticipants(slots));
+		assertEquals(List.of(ANNA, BERT), PlayerMatrixService.parseParticipants(slots, Map.of()));
+	}
+
+	@Test
+	void eliminatedAndReplacedPlayersTakePart() {
+		List<?> slots = (List<?>) json("{\"players\":[{\"id\":6,\"accountid\":0,\"username\":\"dead\",\"raceid\":6}]}").get("players");
+		assertEquals(List.of(new Participant("1", "anna", "6"), new Participant("2", "bert", "6")),
+				PlayerMatrixService.parseParticipants(slots, Map.of(6, List.of(
+						new SlotOccupancy(6, "1", "anna", "6", 1, 9, "aufgegeben"),
+						new SlotOccupancy(6, "3", "short visit", "6", 12, 12, "aufgegeben"),
+						new SlotOccupancy(6, "2", "bert", "6", 17, 37, "ausgeschieden")))));
 	}
 }

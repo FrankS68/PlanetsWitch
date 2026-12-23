@@ -112,6 +112,10 @@ public class PlanetsRestTemplate extends RestTemplate {
 		return String.format("http://api.planets.nu/game/loadall?gameid=%s",gameid);
 	}
 
+	public String loadTurn(String gameid, int turn, int slot) {
+		return String.format("http://api.planets.nu/game/loadturn?gameid=%s&turn=%d&playerid=%d", gameid, turn, slot);
+	}
+
 	public String loadGameInfo(String gameid) {
 		return String.format("http://api.planets.nu/game/loadinfo?gameid=%s",gameid);
 	}

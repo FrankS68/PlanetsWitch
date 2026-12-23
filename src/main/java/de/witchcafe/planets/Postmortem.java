@@ -4,7 +4,8 @@ import java.util.List;
 
 /**
  * Post mortem of one player in one finished game, written by tools/postmortem.py as
- * data/analysis/postmortem-game{gameId}-slot{slot}.json. The text comes from Claude
+ * data/analysis/postmortem-game{gameId}-slot{slot}.json (further players of the slot get
+ * their account id appended). The text comes from Claude
  * (tools/dossier_run.py) and is null until that run has finished.
  */
 public record Postmortem(
@@ -42,7 +43,12 @@ public record Postmortem(
 	public record PlanetChange(int turn, int planetId, String planet, boolean won, String opponentName) {
 	}
 
-	public record Scores(int slot, String username, String race, boolean winner, List<Point> curve) {
+	/** occupants is null in files written before 2026-12-24 */
+	public record Scores(int slot, String username, String race, boolean winner, List<Occupant> occupants, List<Point> curve) {
+	}
+
+	/** end is null if the player stayed until the end */
+	public record Occupant(String username, int from, int to, String end) {
 	}
 
 	public record Point(int turn, int planets, int warships, int starbases, long military) {

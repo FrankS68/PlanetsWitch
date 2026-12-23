@@ -13,17 +13,18 @@ import argparse
 import gzip
 import json
 import re
+import sys
 import urllib.parse
 import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-RACES = ["", "Solar Federation", "Lizard Alliance", "Empire of the Birds", "Hordes of Fury",
-         "Privateer Bands", "Cyborg", "Crystal Confederation", "Evil Empire",
-         "Robotic Imperium", "Rebel Confederation", "Missing Colonies of Man", "Horwasp Plague"]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from occupancy import RACES, Occupancy  # noqa: E402
+
 MILESTONE_TURNS = (10, 20, 30, 50, 80)
 # event types of game/loadinfo
-JOINED, RESIGNED, ALLIANCE_FORMED, GAME_WON, SLOT_DEAD, ALLIANCE_BROKEN, DROPPED = 3, 8, 4, 6, 7, 9, 10
+ALLIANCE_FORMED, GAME_WON, SLOT_DEAD, ALLIANCE_BROKEN = 4, 6, 7, 9
 OUTPUT_DIR = Path(__file__).resolve().parent.parent / "data" / "analysis"
 
 
@@ -35,16 +36,6 @@ def api(path, **parameters):
         if response.headers.get("Content-Encoding") == "gzip":
             raw = gzip.decompress(raw)
     return json.loads(raw)
-
-
-def slot_usernames(events):
-    """username per slot as joined during the game (later turns show eliminated slots as "dead")"""
-    names = {}
-    for event in sorted(events, key=lambda event: (event["turn"], event["id"])):
-        match = re.match(r"(.+) has joined the game in slot (\d+)", event["description"])
-        if event["eventtype"] == JOINED and match:
-            names[int(match.group(2))] = match.group(1)
-    return names
 
 
 def winners(events):
@@ -61,8 +52,7 @@ def analyse_game(entry, username):
     events = info["events"]
     account_id = entry["accountid"]
     slot = next((score["ownerid"] for score in scores if score["accountid"] == account_id), None)
-    names = slot_usernames(events)
-    slot_races = {player["id"]: RACES[player["raceid"]] for player in info["players"]}
+    occupancy = Occupancy(info, api)
 
     by_turn = {}
     for score in scores:
@@ -84,7 +74,7 @@ def analyse_game(entry, username):
             "planetRank": 1 + sum(1 for score in others if score["planets"] > own["planets"]),
             "militaryRank": 1 + sum(1 for score in others if score["militaryscore"] > own["militaryscore"]),
             "leaderPlanets": leader["planets"] if leader else 0,
-            "leader": names.get(leader["ownerid"], slot_races.get(leader["ownerid"], "")) if leader else "",
+            "leader": occupancy.label(leader["ownerid"], turn) if leader else "",
         })
     death_turn = next((event["turn"] for event in events
                        if event["eventtype"] == SLOT_DEAD and event["playerid"] == slot), None)
@@ -95,8 +85,8 @@ def analyse_game(entry, username):
     played = [point for point in curve if entry["turnjoined"] <= point["turn"] <= last_alive]
     at_end = played[-1] if played else None
     won = winners(events)
-    if username.lower() in (name.lower() for name in won):
-        partners = [name for name in won if name.lower() != username.lower()]
+    if username.lower().strip() in (name.lower().strip() for name in won):
+        partners = [name.strip() for name in won if name.lower().strip() != username.lower().strip()]
         outcome = "Sieg" + (" (mit %s)" % ", ".join(partners) if partners else "")
         category = "win"
     elif turn_left is not None:
@@ -117,8 +107,8 @@ def analyse_game(entry, username):
             partner = [name for name in re.findall(r"\(([^)]+)\)", event["description"]) if name != username]
             alliances.append({"turn": event["turn"], "partner": partner[0] if partner else "",
                               "formed": event["eventtype"] == ALLIANCE_FORMED})
-    deaths = [{"turn": event["turn"], "slot": event["playerid"], "race": slot_races.get(event["playerid"], ""),
-               "username": names.get(event["playerid"], "")}
+    deaths = [{"turn": event["turn"], "slot": event["playerid"], "race": occupancy.race(event["playerid"], event["turn"]),
+               "username": occupancy.label(event["playerid"], event["turn"])}
               for event in sorted(events, key=lambda event: event["turn"]) if event["eventtype"] == SLOT_DEAD]
 
     peak = max(played, key=lambda point: point["planets"], default=None)

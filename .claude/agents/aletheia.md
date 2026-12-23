@@ -96,7 +96,8 @@ und vermerke das im Bericht.
 
 Ein Dossier ist die Vertiefung einer Spieleranalyse: `data/analysis/player-<name>-deep.json`
 (Kommunikation, Spielverhalten, Strategie-Fundstellen der letzten Spiele) mit den Spieldateien
-`data/analysis/game<id>-slot<slot>.json` (Nachrichten, Bauten, Wirtschaft). Die App frischt alle
+`data/analysis/game<id>-slot<slot>.json` (Nachrichten, Bauten, Wirtschaft; hatte der Slot mehrere
+Spieler, enden die Dateien der weiteren auf `-<account-id>`, `username` nennt den Spieler). Die App frischt alle
 Dossiers täglich um 05:30 mit neu beendeten Spielen auf; dann ändert sich `dataSince`, und deine
 Antworten von vorher gelten als veraltet. Die Fragen stehen in `data/analysis/deep-questions.json`
 und werden von Frank in der App gepflegt (http://spiekeroog.fritz.box:8081/vertiefung-fragen).

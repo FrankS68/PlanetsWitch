@@ -9,9 +9,12 @@ of it is stored) and writes data/analysis/postmortem-game<id>-slot<slot>.json wi
 - scores: the curves of the player, the winners and the main opponents
 - "text": the assessment by Claude (written by tools/dossier_run.py), kept when the file is rewritten
 It also writes the game analysis (game<id>-slot<slot>.json) if there is none yet.
+Slots can change hands (tools/occupancy.py): the post mortem covers the turns of one player, and
+opponents are the players who had the other slot in that turn.
 
-Usage: python -I tools/postmortem.py <gameId> <slot>
-  numbers only; "dossier_run.py postmortem <gameId> <slot>" adds the text
+Usage: python -I tools/postmortem.py <gameId> <slot> [username]
+  without username the last player of the slot
+  numbers only; "dossier_run.py postmortem <gameId> <slot> [username]" adds the text
 """
 import argparse
 import json
@@ -23,8 +26,9 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from game_analysis import analyse_slot, message_text  # noqa: E402
-from player_analysis import OUTPUT_DIR, RACES, analyse_game, api, slot_usernames  # noqa: E402
+from game_analysis import analyse_slot, message_text, read_json  # noqa: E402
+from occupancy import RACES, Occupancy, slot_file  # noqa: E402
+from player_analysis import OUTPUT_DIR, analyse_game, api  # noqa: E402
 from player_deep_analysis import PREFETCH, TurnLoader  # noqa: E402
 
 FINISHED = 3
@@ -36,8 +40,9 @@ TEXT_LIMIT = 260
 MAX_MESSAGES = 120
 
 
-def postmortem_path(game_id, slot):
-    return OUTPUT_DIR / ("postmortem-game%d-slot%d.json" % (game_id, slot))
+def file_of(post, prefix):
+    """prefix is "postmortem-game" or "game" (the game analysis)"""
+    return slot_file(OUTPUT_DIR, prefix, post["gameId"], post["slot"], post["username"], post["accountId"], read_json)
 
 
 def write_json(path, content):
@@ -51,7 +56,7 @@ class Observer:
 
     def __init__(self, loader, slot):
         self.loader, self.slot = loader, slot
-        self.ships, self.owners = None, None
+        self.ships, self.owners, self.last_turn = None, None, None
         self.losses, self.planet_changes, self.battles, self.kills = [], [], [], []
         self.mine_hits = Counter()
 
@@ -62,6 +67,10 @@ class Observer:
 
     def observe(self, turn, data):
         slot = self.slot
+        if self.last_turn != turn - 1:
+            # the player was away for a while: what happened meanwhile is not theirs
+            self.ships, self.owners = None, None
+        self.last_turn = turn
         hulls = {hull["id"]: hull["name"] for hull in data["hulls"]}
         seen = {ship["id"]: ship for ship in data["ships"]}
         ships = {number: ship for number, ship in seen.items() if ship["ownerid"] == slot}
@@ -145,51 +154,50 @@ def swings(curve, key, minimum):
     return sorted(found, key=lambda swing: swing["from"])
 
 
-def create(game_id, slot):
+def create(game_id, slot, username=None):
     """computes and stores the numbers; returns the post mortem"""
     info = api("game/loadinfo", gameid=game_id)
     if not info.get("game"):
         raise ValueError("Spiel %d nicht gefunden" % game_id)
     if info["game"]["status"] != FINISHED:
         raise ValueError("Das Spiel ist noch nicht beendet, seine Züge sind gesperrt")
-    names = slot_usernames(info["events"])
-    username = names.get(slot)
-    if not username:
-        raise ValueError("Kein Spieler auf Slot %d bekannt" % slot)
-    profile = api("account/loadprofile", username=username)
-    if not profile.get("success"):
-        raise ValueError("Spieler %s nicht gefunden" % username)
-    username = profile["account"]["username"]
-    history = api("account/history", accountid=profile["account"]["id"])["history"]
-    entry = next((entry for entry in history if entry["gameid"] == game_id), None)
+    occupancy = Occupancy(info, api)
+    stays = occupancy.of_player(slot, username)
+    if not stays:
+        raise ValueError("%s hat auf Slot %d keinen Zug gespielt" % (username or "Ein bekannter Spieler", slot))
+    username, account_id = stays[-1]["username"], stays[-1]["accountId"]
+    history = api("account/history", accountid=account_id)["history"]
+    # who came back can have several entries for the game
+    entry = max((entry for entry in history if entry["gameid"] == game_id), key=lambda entry: entry["turnjoined"], default=None)
     if entry is None:
         raise ValueError("Spiel %d fehlt in der Historie von %s" % (game_id, username))
+    entry = dict(entry, turnjoined=stays[0]["from"])
     game = analyse_game(entry, username)
     if game["slot"] != slot:
         raise ValueError("%s spielte auf Slot %s, nicht auf Slot %d" % (username, game["slot"], slot))
 
-    races = {player["id"]: RACES[player["raceid"]] for player in info["players"] if player["raceid"] < len(RACES)}
-    race_ids = {player["id"]: player["raceid"] for player in info["players"]}
-    turns = list(range(max(game["turnJoined"], 1), game["lastAliveTurn"] + 1))
+    turns = [turn for turn in range(1, game["lastAliveTurn"] + 1) if any(stay["from"] <= turn <= stay["to"] for stay in stays)]
     with ThreadPoolExecutor(PREFETCH) as pool:
         observer = Observer(TurnLoader(game_id, slot, turns, pool), slot)
-        analysis = analyse_slot(observer, game_id, slot, turns, names, races, {slot: {"finishrank": game["finishRank"]}})
-    analysis["username"] = username
+        analysis = analyse_slot(observer, game_id, slot, username, turns, occupancy, game["finishRank"])
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    game_file = OUTPUT_DIR / ("game%d-slot%d.json" % (game_id, slot))
+    result = {"gameId": game_id, "slot": slot, "username": username, "accountId": account_id}
+    game_file = file_of(result, "game")
     if not game_file.exists():
         write_json(game_file, analysis)
 
-    def person(number):
-        return {"slot": number, "username": names.get(number, "Slot %d" % number),
-                "race": "%s (%d)" % (races.get(number, "?"), race_ids.get(number, 0))}
+    def person(number, turn):
+        race = occupancy.race(number, turn)
+        return {"slot": number, "username": occupancy.label(number, turn),
+                "race": "%s (%d)" % (race, RACES.index(race)) if race else "?"}
 
     opponents = {}
 
     def count(number, key, turn, amount=1):
         if number:
-            found = opponents.setdefault(number, dict(
-                person(number), battles=0, firstBattleTurn=None, shipsLost=0, shipsDestroyed=0, planetsLost=0, planetsWon=0))
+            who = person(number, turn)
+            found = opponents.setdefault((number, who["username"]), dict(
+                who, battles=0, firstBattleTurn=None, shipsLost=0, shipsDestroyed=0, planetsLost=0, planetsWon=0))
             found[key] += amount
             if key == "battles" and found["firstBattleTurn"] is None:
                 found["firstBattleTurn"] = turn
@@ -206,8 +214,12 @@ def create(game_id, slot):
     ranked = sorted(opponents.values(), key=lambda found: -(found["battles"] + 3 * (found["planetsLost"] + found["planetsWon"])))
 
     winners = {name.lower().strip() for name in game["winners"]}
-    compared = [slot] + [number for number, name in sorted(names.items()) if name.lower().strip() in winners and number != slot]
-    compared += [found["slot"] for found in ranked if found["slot"] not in compared][:2]
+
+    def is_winner(number):
+        return any(stay["end"] is None and stay["username"].lower() in winners for stay in occupancy.played(number))
+
+    compared = [slot] + [number for number in sorted(occupancy.stays) if number != slot and is_winner(number)]
+    compared += [number for number in dict.fromkeys(found["slot"] for found in ranked) if number not in compared][:2]
     scores = {number: [] for number in compared}
     for score in sorted(api("game/loadscores", gameid=game_id)["scores"], key=lambda score: score["turn"]):
         if score["ownerid"] in scores:
@@ -216,11 +228,11 @@ def create(game_id, slot):
                 "starbases": score["starbases"], "military": score["militaryscore"]})
 
     for item in observer.losses + observer.planet_changes:
-        item["opponentName"] = names.get(item["opponent"], "") if item["opponent"] else ""
+        item["opponentName"] = occupancy.label(item["opponent"], item["turn"]) if item["opponent"] else ""
     played = [point for point in game["curve"] if turns[0] <= point["turn"] <= turns[-1]]
-    result = {
-        "gameId": game_id, "gameName": game["gameName"].strip(), "gameType": game["gameType"], "slot": slot,
-        "username": username, "race": person(slot)["race"], "outcome": game["outcome"], "category": game["category"],
+    result |= {
+        "gameName": game["gameName"].strip(), "gameType": game["gameType"],
+        "race": person(slot, turns[-1])["race"], "occupants": occupancy.describe(slot), "outcome": game["outcome"], "category": game["category"],
         "winners": [name.strip() for name in game["winners"]], "players": game["players"], "turns": game["turns"],
         "turnJoined": game["turnJoined"], "lastTurn": game["lastAliveTurn"], "turnsMissed": game["turnsMissed"],
         "generated": datetime.now().isoformat(timespec="seconds"),
@@ -229,10 +241,11 @@ def create(game_id, slot):
         "mineHits": sum(observer.mine_hits.values()),
         "opponents": ranked, "losses": observer.losses, "planetChanges": observer.planet_changes,
         "swings": swings(played, "planets", 3) + swings(played, "capitalShips", 3),
-        "scores": [dict(person(number), winner=names.get(number, "").lower().strip() in winners, curve=curve)
+        "scores": [dict(person(number, game["turns"]), username=occupancy.describe(number)[-1]["username"],
+                        winner=is_winner(number), occupants=occupancy.describe(number), curve=curve)
                    for number, curve in scores.items()],
     }
-    target = postmortem_path(game_id, slot)
+    target = file_of(result, "postmortem-game")
     if target.exists():
         result["text"] = json.loads(target.read_text(encoding="utf-8")).get("text")
     write_json(target, result)
@@ -246,7 +259,7 @@ def short(text):
 
 def build_context(post):
     """what Claude needs for the assessment, condensed to stretches of ten turns"""
-    analysis = json.loads((OUTPUT_DIR / ("game%d-slot%d.json" % (post["gameId"], post["slot"]))).read_text(encoding="utf-8"))
+    analysis = read_json(file_of(post, "game"))
     first, last = max(post["turnJoined"], 1), post["lastTurn"]
 
     def stretch(turn):
@@ -264,13 +277,13 @@ def build_context(post):
     sample = {turn for turn in range(first, last + 1) if turn % 5 == 0} | {first, last}
     return {
         **{key: post[key] for key in (
-            "gameName", "gameId", "gameType", "username", "race", "outcome", "winners", "players", "turns", "turnJoined",
+            "gameName", "gameId", "gameType", "username", "race", "outcome", "winners", "players", "turns", "turnJoined", "occupants",
             "lastTurn", "turnsMissed", "peakPlanets", "peakPlanetsTurn", "alliances", "deaths", "mineHits", "opponents",
             "swings")},
         "milestones": {key: value for key, value in analysis["milestones"].items() if key != "opening"},
         "economy": [{key: value for key, value in point.items() if key != "ships"}
                     for point in analysis["economy"] if point["turn"] in sample],
-        "comparison": [{"username": player["username"], "race": player["race"], "winner": player["winner"],
+        "comparison": [{"username": player["username"], "race": player["race"], "winner": player["winner"], "occupants": player["occupants"],
                         "curve": [point for point in player["curve"] if point["turn"] % 10 == 0 or point["turn"] == last]}
                        for player in post["scores"]],
         "built": grouped([build for build in analysis["builds"] if build["origin"] == "gebaut"],
@@ -289,8 +302,8 @@ def build_context(post):
 
 
 def save_text(post, text):
-    path = postmortem_path(post["gameId"], post["slot"])
-    content = json.loads(path.read_text(encoding="utf-8"))
+    path = file_of(post, "postmortem-game")
+    content = read_json(path)
     content["text"] = dict(text, written=datetime.now().isoformat(timespec="seconds"))
     write_json(path, content)
 
@@ -300,8 +313,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("game", type=int)
     parser.add_argument("slot", type=int)
+    parser.add_argument("username", nargs="?")
     args = parser.parse_args()
-    post = create(args.game, args.slot)
+    post = create(args.game, args.slot, args.username)
     print(json.dumps({key: post[key] for key in ("username", "race", "outcome", "opponents", "swings", "mineHits")}
                      | {"losses": len(post["losses"]), "planetChanges": len(post["planetChanges"]),
                         "contextCharacters": len(json.dumps(build_context(post), ensure_ascii=False))},

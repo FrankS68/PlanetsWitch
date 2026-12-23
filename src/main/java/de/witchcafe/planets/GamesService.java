@@ -6,6 +6,8 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.SortedMap;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -129,61 +131,43 @@ public class GamesService {
         return gamesRepository.findByGameId(id);
     }
 	
-	public HashMap<String, HashMap<Integer, Double>> getScoreSeriesbyGameid(String gameId) {
-		return getScoreSeriesbyGameid(gameId, "planets");
+	/** the scores of one kind per slot and turn, sorted by slot. Eliminated players share a name, so the slot is the key */
+	public List<SlotSeries> getScoreSeries(String gameId, String scoreType) {
+		LinkedTreeMap<String, Object> info = loadGameDetails(gameId);
+		Map<Integer, List<SlotOccupancy>> occupancies = getOccupancies(gameId, info);
+		Map<Integer, String> races = new HashMap<>();
+		if (info.get("players") instanceof List<?> players) {
+			for (Object player : players) {
+				Map<?, ?> values = (Map<?, ?>) player;
+				races.put(((Number) values.get("id")).intValue(), String.valueOf(((Number) values.get("raceid")).intValue()));
+			}
+		}
+		Map<Integer, SortedMap<Integer, Double>> values = new TreeMap<>();
+		getScoresByGameid(gameId).forEach(score -> values.computeIfAbsent(score.getSlot(), slot -> new TreeMap<>()).put(
+				(int) Double.parseDouble(score.getTurn()), Double.valueOf(switch (scoreType) {
+				case "freighters" -> score.getFreighters();
+				case "capitalships" -> score.getCapitalships();
+				case "starbases" -> score.getStarbases();
+				default -> score.getPlanets();
+				})));
+		return values.entrySet().stream().map(entry -> new SlotSeries(entry.getKey(), races.getOrDefault(entry.getKey(), "0"),
+				occupancies.getOrDefault(entry.getKey(), List.of()), entry.getValue())).toList();
 	}
-	
-	public HashMap<String, HashMap<Integer, Double>> getScoreSeriesbyGameid(String gameId,String scoreType) {
-		HashMap<String, HashMap<Integer, Double>> scoreSeries = new HashMap<String, HashMap<Integer, Double>>();
-		ArrayList<Score> scores = getScoresByGameid(gameId);
-		scores.forEach(score -> {
-			HashMap<Integer, Double> scoreSerie = scoreSeries.get(score.getName());
-			if (scoreSerie == null) {
-				scoreSerie = new HashMap<Integer, Double>();
-				scoreSeries.put(score.getName(), scoreSerie);
+
+	/** who played which slot when; info is the answer of {@link #loadGameDetails} */
+	public Map<Integer, List<SlotOccupancy>> getOccupancies(String gameId, Map<?, ?> info) {
+		return SlotOccupancy.parse(info, turn -> {
+			try {
+				return getLinkedTreeMapFromUrl(getPlanetsTemplate().loadTurn(gameId, turn, 1));
 			}
-			String scoreValue = score.getPlanets();
-			switch (scoreType) {
-			case "planets": {
-				scoreValue = score.getPlanets();
-				break;
+			catch (Exception exc) {
+				// the turns of running games are locked: the name of the team has to do
+				System.err.println(String.format("no turn file of game %s: %s", gameId, exc.getMessage()));
+				return null;
 			}
-			case "freighters": {
-				scoreValue = score.getFreighters();
-				break;
-			}
-			case "capitalships": {
-				scoreValue = score.getCapitalships();
-				break;
-			}
-			case "starbases": {
-				scoreValue = score.getStarbases();
-				break;
-			}
-			default:
-				break;
-			}
-			scoreSerie.put(Integer.valueOf(score.getTurn().replace(".0", "")),Double.valueOf(scoreValue.replace(".0", "")));
 		});
-		getGame(gameId).setScoresLoaded(true);
-		return scoreSeries;
 	}
-	
-	public HashMap<String, HashMap<Integer, Double>> getScoreShipSeriesbyGameid(String gameId) {
-		HashMap<String, HashMap<Integer, Double>> scoreSeries = new HashMap<String, HashMap<Integer, Double>>();
-		ArrayList<Score> scores = getScoresByGameid(gameId);
-		scores.forEach(score -> {
-			HashMap<Integer, Double> scoreSerie = scoreSeries.get(score.getName());
-			if (scoreSerie == null) {
-				scoreSerie = new HashMap<Integer, Double>();
-				scoreSeries.put(score.getName(), scoreSerie);
-			}
-			scoreSerie.put(Integer.valueOf(score.getTurn().replace(".0", "")),Double.valueOf(score.getCapitalships().replace(".0", "")));
-		});
-		return scoreSeries;
-	}
-	
-	
+
 	public LinkedTreeMap<String, Object> getLinkedTreeMapFromUrl(String requestUrl) {
 		LinkedTreeMap<String, Object> result = new Gson().fromJson(
 				new String(pTemplate.getBytesFromUrl(requestUrl)), LinkedTreeMap.class);

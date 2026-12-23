@@ -1,6 +1,9 @@
 package de.witchcafe.planets.ui;
 
 import java.util.ArrayList;
+import de.witchcafe.planets.SlotOccupancy;
+import java.util.List;
+import java.util.Map;
 
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
@@ -39,6 +42,8 @@ class ScoreListView extends Main implements BeforeEnterObserver{
 
 	private ListDataProvider<Score> dataProvider;
 
+	private Map<Integer, List<SlotOccupancy>> occupancies = Map.of();
+
     ScoreListView(GamesService gamesService) {
         this.gamesService = gamesService;
 
@@ -48,8 +53,12 @@ class ScoreListView extends Main implements BeforeEnterObserver{
 
         scoreGrid.setDataProvider(dataProvider);
 
-        scoreGrid.setColumns("turn", "name", "planets", "starbases", "capitalships", "freighters");
-        scoreGrid.getColumnByKey("name").setHeader("blafasel");
+        scoreGrid.setColumns("turn", "slot", "name", "planets", "starbases", "capitalships", "freighters");
+        scoreGrid.getColumnByKey("name").setHeader("Slot am Spielende");
+        // the api names the last player of the slot in all turns
+        scoreGrid.addColumn(this::getPlayer).setKey("player").setHeader("Spieler in diesem Zug").setSortable(true);
+        scoreGrid.setColumnOrder(List.of("turn", "slot", "player", "name", "planets", "starbases", "capitalships", "freighters")
+        		.stream().map(scoreGrid::getColumnByKey).toList());
 
         scoreGrid.setSizeFull();
 
@@ -61,6 +70,11 @@ class ScoreListView extends Main implements BeforeEnterObserver{
         add(scoreGrid);
     }
     
+	private String getPlayer(Score score) {
+		return SlotOccupancy.reported(occupancies.getOrDefault(score.getSlot(), List.of()), (int) Double.parseDouble(score.getTurn()))
+				.map(SlotOccupancy::username).orElse("unbesetzt");
+	}
+
 	private TextField getSearchField() {
 		// Das Suchfeld erstellen
 		TextField searchField = new TextField();
@@ -78,6 +92,7 @@ class ScoreListView extends Main implements BeforeEnterObserver{
 		        
 		        boolean matches = game.getName() != null && 
 		                              game.getName().toLowerCase().contains(searchTerm);
+		        matches |= getPlayer(game).toLowerCase().contains(searchTerm);
 		        /*
 		        matches |= game.getStatusname() != null && 
 		                              game.getStatusname().toLowerCase().contains(searchTerm);
@@ -93,6 +108,7 @@ class ScoreListView extends Main implements BeforeEnterObserver{
         String id = event.getRouteParameters().get("gameId").orElse("no ID");
         String type = event.getRouteParameters().get("gameType").orElse("planets");
 
+		occupancies = gamesService.getOccupancies(id, gamesService.loadGameDetails(id));
 		dataProvider.getItems().clear();
 		dataProvider.getItems().addAll(gamesService.getScoresByGameid(id));
 		dataProvider.refreshAll();	

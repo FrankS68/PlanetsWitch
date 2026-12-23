@@ -12,6 +12,11 @@ Liefere:
 - `mistakes`: 1–4 Punkte, was das Spiel gekostet oder unnötig schwer gemacht hat.
 - `lessons`: 2–4 konkrete Vorschläge fürs nächste Mal, passend zur Rasse und zu diesem Verlauf.
 
+Slots wechseln manchmal den Spieler. `occupants` nennt, wer den Slot von welchem bis zu welchem Zug hatte,
+`end` warum es endete. Das Post-mortem gilt nur für die Züge des genannten Spielers. Was der Slot vorher
+oder nachher erreichte, gehört anderen: Erwähne eine Übernahme samt vorgefundenem Stand, aber rechne sie
+niemandem falsch zu. „unbesetzt“ heißt, dass niemand Befehle gab. Auch beim Gegner zählt, wer gerade spielte.
+
 Regeln:
 - Deutsch, sachlich und direkt, mit Zahlen und Zügen. Kein Lob ohne Beleg, keine Häme.
 - Stütze dich nur auf die Daten. Trenne Beobachtung und Vermutung („vermutlich“). Die Daten zeigen
