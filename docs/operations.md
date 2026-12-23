@@ -65,10 +65,17 @@ ab. Abgearbeitet werden sie jede Minute von der Crontab (ohne Auftrag kein Claud
 
 **Post-mortems** (ein Spieler in einem beendeten Spiel) gehen denselben Weg: `tools/postmortem.py` rechnet die
 Zahlen aus allen Zügen des Spielers aus, danach schreibt Claude die Einschätzung. Aufträge heißen
-`postmortem-<spiel>-<slot>.json`, das Ergebnis liegt in `data/analysis/postmortem-game<spiel>-slot<slot>.json`.
+`postmortem-<spiel>-<slot>-<spieler>.json`, das Ergebnis liegt in
+`data/analysis/postmortem-game<spiel>-slot<slot>.json`. Ohne Spielername gilt der letzte Spieler des Slots.
+
+**Wer spielte wann?** Ein Slot kann nacheinander mehrere Spieler haben. `tools/occupancy.py` und
+`SlotOccupancy.java` lesen das nach denselben Regeln aus den Ereignissen von `game/loadinfo` (Änderungen immer in
+beiden). Dateien weiterer Spieler desselben Slots enden auf die Account-ID: `game<spiel>-slot<slot>-<account>.json`.
+Spielanalysen von vor dem 24.12.2026 nennen für alle Züge den letzten Spieler; einmalig korrigieren mit
+`python3 -I tools/relabel_players.py` (lädt keine Züge, zweiter Lauf ändert nichts).
 
 ```bash
-ssh spiekeroog 'cd ~/planetswitch && python3 -I tools/dossier_run.py postmortem <spiel-id> <slot>'
+ssh spiekeroog 'cd ~/planetswitch && python3 -I tools/dossier_run.py postmortem <spiel-id> <slot> [spieler]'
 ```
 
 Aus der App sind (Dossiers und Post-mortems zusammen) höchstens 5 Läufe pro Tag möglich (`DAILY_LIMIT`). Alle Läufe mit Dauer und Tokens

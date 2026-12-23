@@ -22,4 +22,16 @@ class GameAnalysisServiceTests {
 		assertEquals(List.of(), service.findByGame(7));
 		assertEquals(List.of(), new GameAnalysisService(dir.resolve("none").toString(), "python").findByGame(42));
 	}
+
+	@Test
+	void testTwoPlayersOnOneSlot(@TempDir Path dir) throws Exception {
+		Files.writeString(dir.resolve("game42-slot6.json"), "{\"gameId\":42,\"slot\":6,\"username\":\"spin\"}");
+		Files.writeString(dir.resolve("game42-slot6-18834.json"), "{\"gameId\":42,\"slot\":6,\"username\":\"Rend Draget\"}");
+		GameAnalysisService service = new GameAnalysisService(dir.toString(), "python");
+		assertEquals("Rend Draget", service.find(42, 6, "rend draget").orElseThrow().username());
+		assertEquals("spin", service.find(42, 6, "spin").orElseThrow().username());
+		assertEquals(true, service.find(42, 6, "grobhammer").isEmpty());
+		assertEquals(2, service.findByGame(42).size());
+		assertEquals(2, service.findAll().size());
+	}
 }

@@ -17,6 +17,8 @@ public class Score {
 	@Transient
 	private String percent;
 	@Transient
+	private int slot;
+	@Transient
 	private String
 		name,accountid,
 		capitalships,freighters,
@@ -25,6 +27,7 @@ public class Score {
 		turn,victoryscore;
 	public static Score parse(LinkedTreeMap<String, Object> scoreData) {
 		Score score = new Score();
+		score.slot = ((Number) scoreData.get("ownerid")).intValue();
 		score.name = scoreData.get("name").toString();
 		score.accountid = scoreData.get("accountid").toString().replace(".0", "");
 		try {
@@ -52,6 +55,10 @@ public class Score {
 
 	public void setDateadded(Date dateadded) {
 		this.dateadded = dateadded;
+	}
+
+	public int getSlot() {
+		return slot;
 	}
 
 	public String getName() {

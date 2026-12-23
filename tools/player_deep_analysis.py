@@ -30,8 +30,9 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from game_analysis import analyse_slot  # noqa: E402
-from player_analysis import OUTPUT_DIR, RACES, api, slot_usernames  # noqa: E402
+from game_analysis import analyse_slot, read_json  # noqa: E402
+from occupancy import Occupancy, slot_file  # noqa: E402
+from player_analysis import OUTPUT_DIR, api  # noqa: E402
 
 PREFETCH = 4
 # words that point to plans, deals and strategy in a message (English and German)
@@ -153,19 +154,14 @@ def strategy_quotes(game, analysis):
     return quotes
 
 
-def analyse_game(game, username, pool, force):
-    target = OUTPUT_DIR / ("game%d-slot%d.json" % (game["gameId"], game["slot"]))
+def analyse_game(game, username, account_id, pool, force):
+    target = slot_file(OUTPUT_DIR, "game", game["gameId"], game["slot"], username, account_id, read_json)
     if target.exists() and not force:
         return json.loads(target.read_text(encoding="utf-8"))
-    info = api("game/loadinfo", gameid=game["gameId"])
-    names = slot_usernames(info["events"])
-    names.setdefault(game["slot"], username)
-    races = {player["id"]: RACES[player["raceid"]] for player in info["players"] if player["raceid"] < len(RACES)}
+    occupancy = Occupancy(api("game/loadinfo", gameid=game["gameId"]), api)
     turns = list(range(max(game["turnJoined"], 1), game["lastAliveTurn"] + 1))
     loader = TurnLoader(game["gameId"], game["slot"], turns, pool)
-    last_players = {game["slot"]: {"finishrank": game["finishRank"]}}
-    analysis = analyse_slot(loader, game["gameId"], game["slot"], turns, names, races, last_players)
-    analysis["username"] = username
+    analysis = analyse_slot(loader, game["gameId"], game["slot"], username, turns, occupancy, game["finishRank"])
     target.write_text(json.dumps(analysis, ensure_ascii=False, indent=1), encoding="utf-8")
     return analysis
 
@@ -186,7 +182,7 @@ def main():
     with ThreadPoolExecutor(PREFETCH) as pool:
         for game in games:
             started = time.time()
-            analysis = analyse_game(game, player["username"], pool, args.force)
+            analysis = analyse_game(game, player["username"], player["accountId"], pool, args.force)
             results.append({
                 "gameId": game["gameId"], "gameName": game["gameName"].strip(), "slot": game["slot"],
                 "race": game["race"], "outcome": game["outcome"], "category": game["category"],

@@ -2,10 +2,14 @@ package de.witchcafe.planets.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+
+import de.witchcafe.planets.SlotOccupancy;
+import de.witchcafe.planets.ui.GameDetailsPanel.PlayerRow;
 
 class GameDetailsPanelTests {
 
@@ -20,11 +24,14 @@ class GameDetailsPanelTests {
 	}
 
 	@Test
-	void testSlotUsernames() {
-		assertEquals(Map.of("4", "lomize", "7", "second player"), GameDetailsPanel.slotUsernames(List.of(
-				Map.of("turn", 9.0, "id", 3.0, "eventtype", 3.0, "description", "second player has joined the game in slot 7"),
-				Map.of("turn", 1.0, "id", 1.0, "eventtype", 3.0, "description", "lomize has joined the game in slot 4"),
-				Map.of("turn", 1.0, "id", 2.0, "eventtype", 3.0, "description", "first player has joined the game in slot 7"),
-				Map.of("turn", 9.0, "id", 4.0, "eventtype", 8.0, "description", "lomize has resigned"))));
+	void testCreateRows() {
+		SlotOccupancy first = new SlotOccupancy(6, "1", "anna", "6", 1, 9, "aufgegeben");
+		SlotOccupancy lobby = new SlotOccupancy(6, "2", "bert", "6", 12, 12, "aufgegeben");
+		SlotOccupancy back = new SlotOccupancy(6, "1", "anna", "6", 17, 37, null);
+		List<PlayerRow> rows = GameDetailsPanel.createRows(List.of(Map.of("id", 6.0), Map.of("id", 7.0)),
+				Map.of(6, List.of(first, lobby, back)));
+		assertEquals(Arrays.asList(first, back, null), rows.stream().map(PlayerRow::stay).toList());
+		assertEquals(List.of(false, true, true), rows.stream().map(PlayerRow::last).toList());
+		assertEquals(List.of(false, true, true), rows.stream().map(PlayerRow::lastOfName).toList());
 	}
 }

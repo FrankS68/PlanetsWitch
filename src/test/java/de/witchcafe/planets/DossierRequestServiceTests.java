@@ -16,14 +16,15 @@ class DossierRequestServiceTests {
 	@Test
 	void testRequestPostmortem(@TempDir Path dir) throws Exception {
 		DossierRequestService service = new DossierRequestService(dir.toString());
-		assertTrue(service.findPostmortem(42, 4).isEmpty());
+		assertTrue(service.findPostmortem(42, 4, "lomize").isEmpty());
 		service.requestPostmortem(42, 4, "lomize");
 		// tools/dossier_run.py reads these fields
-		String json = Files.readString(dir.resolve("postmortem-42-4.json"));
+		String json = Files.readString(dir.resolve("postmortem-42-4-lomize.json"));
 		assertTrue(json.contains("\"kind\": \"postmortem\"") && json.contains("\"gameId\": 42") && json.contains("\"slot\": 4"), json);
-		Request request = service.findPostmortem(42, 4).orElseThrow();
+		Request request = service.findPostmortem(42, 4, "lomize").orElseThrow();
 		assertTrue(request.isOpen());
 		assertEquals("lomize", request.username());
+		assertTrue(service.findPostmortem(42, 4, "the successor").isEmpty());
 		assertTrue(service.find("lomize").isEmpty());
 	}
 

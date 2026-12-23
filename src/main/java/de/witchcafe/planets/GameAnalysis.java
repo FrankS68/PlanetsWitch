@@ -5,7 +5,7 @@ import java.util.Map;
 
 /**
  * Analysis of one player (slot) in a game archive, written by tools/game_analysis.py
- * as data/analysis/game{gameId}-slot{slot}.json.
+ * as data/analysis/game{gameId}-slot{slot}.json; further players of the slot get their account id appended.
  */
 public record GameAnalysis(
 		long gameId,

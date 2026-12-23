@@ -4,16 +4,10 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.ToDoubleFunction;
 import java.util.stream.Collectors;
-
-import org.jfree.chart.ChartFactory;
-import org.jfree.chart.JFreeChart;
-import org.jfree.data.xy.XYSeries;
-import org.jfree.data.xy.XYSeriesCollection;
-import org.jfree.svg.SVGGraphics2D;
-import org.jfree.svg.ViewBox;
 
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.DetachEvent;
@@ -43,11 +37,11 @@ import de.witchcafe.planets.DossierRequestService.Request;
 import de.witchcafe.planets.GameAnalysis;
 import de.witchcafe.planets.GameAnalysisService;
 import de.witchcafe.planets.Postmortem;
+import de.witchcafe.planets.SlotOccupancy;
 import de.witchcafe.planets.Postmortem.Loss;
 import de.witchcafe.planets.Postmortem.Opponent;
 import de.witchcafe.planets.Postmortem.PlanetChange;
 import de.witchcafe.planets.Postmortem.Point;
-import de.witchcafe.planets.Postmortem.Scores;
 import de.witchcafe.planets.Postmortem.Text;
 
 /**
@@ -98,7 +92,7 @@ class PostmortemPanel extends VerticalLayout {
 	private void refresh() {
 		stopWaiting();
 		removeAll();
-		Postmortem post = service.findPostmortem(gameId, slot).orElse(null);
+		Postmortem post = service.findPostmortem(gameId, slot, username).orElse(null);
 		if (post == null) {
 			add(new H3("Post-mortem " + username), new Paragraph(String.format("Für %s gibt es in diesem Spiel noch kein "
 					+ "Post-mortem. Es liest alle Züge des Spielers von planets.nu, wertet Kämpfe, Verluste und Wirtschaft aus, "
@@ -122,7 +116,7 @@ class PostmortemPanel extends VerticalLayout {
 		Span state = new Span();
 		state.getStyle().set("color", "var(--lumo-secondary-text-color)");
 		Runnable showState = () -> {
-			Request request = requestService.findPostmortem(gameId, slot).orElse(null);
+			Request request = requestService.findPostmortem(gameId, slot, username).orElse(null);
 			start.setEnabled(request == null || !request.isOpen());
 			state.setText(request == null || "done".equals(request.state()) ? "" : PlayerDeepAnalysisPanel.describe(request));
 		};
@@ -137,11 +131,11 @@ class PostmortemPanel extends VerticalLayout {
 				Notification.show("Auftrag nicht gespeichert: " + exc.getMessage(), 8000, Notification.Position.MIDDLE);
 			}
 		});
-		if (requestService.findPostmortem(gameId, slot).filter(Request::isOpen).isPresent()) {
+		if (requestService.findPostmortem(gameId, slot, username).filter(Request::isOpen).isPresent()) {
 			waitForRequest(showState);
 		}
 		HorizontalLayout row = new HorizontalLayout(start);
-		service.find(gameId, slot).ifPresent(analysis -> row.add(new Button("Spielanalyse", event -> openAnalysis.accept(analysis))));
+		service.find(gameId, slot, username).ifPresent(analysis -> row.add(new Button("Spielanalyse", event -> openAnalysis.accept(analysis))));
 		row.add(state);
 		row.setAlignItems(FlexComponent.Alignment.BASELINE);
 		return row;
@@ -153,7 +147,7 @@ class PostmortemPanel extends VerticalLayout {
 		UI ui = UI.getCurrent();
 		PlayerDeepAnalysisPanel.poll(ui, 1);
 		Registration registration = ui.addPollListener(event -> {
-			if (requestService.findPostmortem(gameId, slot).filter(Request::isOpen).isPresent()) {
+			if (requestService.findPostmortem(gameId, slot, username).filter(Request::isOpen).isPresent()) {
 				showState.run();
 			}
 			else {
@@ -218,7 +212,7 @@ class PostmortemPanel extends VerticalLayout {
 			chart.add(new Html(createChartSvg(post, event.getValue())));
 		});
 		metric.setValue("Planeten");
-		add(metric, chart, new Span("Verglichen wird mit den Siegern und den Hauptgegnern."));
+		add(metric, chart, new Span("Verglichen wird mit den Siegern und den Hauptgegnern. " + SlotChart.LEGEND));
 
 		add(new H4("Gegner"), createOpponents(post.opponents()));
 		add(new Span(String.format("%d-mal auf Minen gelaufen.", post.mineHits())));
@@ -235,23 +229,16 @@ class PostmortemPanel extends VerticalLayout {
 	}
 
 	static String createChartSvg(Postmortem post, String metric) {
-		XYSeriesCollection dataset = new XYSeriesCollection();
-		for (Scores player : post.scores()) {
-			// the slot is part of the name because a series name must be unique
-			XYSeries series = new XYSeries(String.format("%s – %s%s, Slot %d", player.username(), player.race(),
-					player.winner() ? ", Sieger" : "", player.slot()));
-			player.curve().forEach(point -> series.add(point.turn(), METRICS.get(metric).applyAsDouble(point)));
-			dataset.addSeries(series);
-		}
-		JFreeChart chart = ChartFactory.createXYLineChart(null, "Zug", metric, dataset);
-		for (int i = 0; i < dataset.getSeriesCount(); i++) {
-			// the analysed player is the first series and stands out
-			chart.getXYPlot().getRenderer().setSeriesStroke(i, new java.awt.BasicStroke(i == 0 ? 4f : 1.8f));
-		}
-		SVGGraphics2D g2 = new SVGGraphics2D(1200, 500);
-		chart.draw(g2, new java.awt.Rectangle(1200, 500));
-		return String.format("<div style=\"width:100%%;max-width:1200px\">%s</div>",
-				g2.getSVGElement(null, false, new ViewBox(0, 0, 1200, 500), null, null));
+		List<SlotChart.Line> lines = post.scores().stream().map(player -> {
+			List<SlotOccupancy> stays = player.occupants() == null ? List.of() : player.occupants().stream()
+					.map(who -> new SlotOccupancy(player.slot(), "", who.username(), "", who.from(), who.to(), who.end())).toList();
+			TreeMap<Integer, Double> values = new TreeMap<>();
+			player.curve().forEach(point -> values.put(point.turn(), METRICS.get(metric).applyAsDouble(point)));
+			return new SlotChart.Line(String.format("Slot %d %s: %s%s", player.slot(), player.race(),
+					stays.isEmpty() ? player.username() : SlotOccupancy.describe(stays), player.winner() ? " (Sieger)" : ""), stays, values);
+		}).toList();
+		// the analysed player is the first line and stands out
+		return SlotChart.createSvg(null, metric, lines, true);
 	}
 
 	private static <T> Grid<T> createGrid(List<T> items) {

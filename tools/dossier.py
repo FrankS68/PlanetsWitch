@@ -23,6 +23,9 @@ import sys
 from datetime import date
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from occupancy import slot_file  # noqa: E402
+
 ANALYSIS_DIR = Path(__file__).resolve().parent.parent / "data" / "analysis"
 TEXT_LIMIT = 240
 MAX_MESSAGES = 250
@@ -97,9 +100,11 @@ def build_context(username, max_messages=MAX_MESSAGES, everything=False):
     """what is needed to answer; everything: all active questions and the notes, also current ones"""
     dossier = load(dossier_path(username))
     todo_questions = [(q, "renew") for q in questions()] if everything else pending(dossier, questions())
+    player_file = dossier_path(username).with_name(dossier_path(username).name.replace("-deep.json", ".json"))
+    account_id = load(player_file)["accountId"]
     messages = []
     for game in dossier["games"]:
-        path = ANALYSIS_DIR / ("game%d-slot%d.json" % (game["gameId"], game["slot"]))
+        path = slot_file(ANALYSIS_DIR, "game", game["gameId"], game["slot"], dossier["username"], account_id, load)
         if not path.exists():
             continue
         for message in load(path)["messages"]:

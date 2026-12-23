@@ -10,7 +10,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -105,51 +104,49 @@ public class GameAnalysisService {
 		return analyses;
 	}
 
-	/** the analysis of one slot in a game, from an archive or from the deep player analysis */
-	public Optional<GameAnalysis> find(long gameId, int slot) {
-		Path file = analysisDir.resolve(String.format("game%d-slot%d.json", gameId, slot));
-		if (!Files.isRegularFile(file)) {
-			return Optional.empty();
-		}
-		try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-			return Optional.ofNullable(gson.fromJson(reader, GameAnalysis.class));
-		}
-		catch (Exception exc) {
-			System.err.println(String.format("reading analysis %s failed: %s", file, exc.getMessage()));
-			return Optional.empty();
-		}
+	/** the analysis of one player on a slot of a game, from an archive or from the deep player analysis */
+	public Optional<GameAnalysis> find(long gameId, int slot, String username) {
+		return read(String.format("game%d-slot%d", gameId, slot), GameAnalysis.class).stream()
+				.filter(analysis -> isSame(username, analysis.username())).findFirst();
 	}
 
-	/** the post mortem of one slot in a finished game, empty if there is none yet */
-	public Optional<Postmortem> findPostmortem(long gameId, int slot) {
-		Path file = analysisDir.resolve(String.format("postmortem-game%d-slot%d.json", gameId, slot));
-		if (!Files.isRegularFile(file)) {
-			return Optional.empty();
-		}
-		try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-			return Optional.ofNullable(gson.fromJson(reader, Postmortem.class));
-		}
-		catch (Exception exc) {
-			System.err.println(String.format("reading post mortem %s failed: %s", file, exc.getMessage()));
-			return Optional.empty();
-		}
+	/** the post mortem of one player on a slot of a finished game, empty if there is none yet */
+	public Optional<Postmortem> findPostmortem(long gameId, int slot, String username) {
+		return read(String.format("postmortem-game%d-slot%d", gameId, slot), Postmortem.class).stream()
+				.filter(post -> isSame(username, post.username())).findFirst();
 	}
 
-	/** the analyses of all slots in a game, sorted by slot */
+	/** the analyses of all players in a game, sorted by slot */
 	public List<GameAnalysis> findByGame(long gameId) {
+		return read(String.format("game%d-slot\\d+", gameId), GameAnalysis.class).stream()
+				.sorted(Comparator.comparingInt(GameAnalysis::slot)).toList();
+	}
+
+	private static boolean isSame(String username, String other) {
+		return username != null && other != null && username.strip().equalsIgnoreCase(other.strip());
+	}
+
+	/** the files whose name matches; further players of the same slot have their account id appended */
+	private <T> List<T> read(String name, Class<T> type) {
 		if (!Files.isDirectory(analysisDir)) {
 			return List.of();
 		}
-		Pattern name = Pattern.compile(String.format("game%d-slot(\\d+)\\.json", gameId));
+		Pattern pattern = Pattern.compile(name + "(-\\d+)?\\.json");
+		List<T> results = new ArrayList<>();
 		try (Stream<Path> files = Files.list(analysisDir)) {
-			return files.map(file -> name.matcher(file.getFileName().toString())).filter(Matcher::matches)
-					.map(matcher -> Integer.parseInt(matcher.group(1))).sorted()
-					.flatMap(slot -> find(gameId, slot).stream()).toList();
+			files.filter(file -> pattern.matcher(file.getFileName().toString()).matches()).sorted().forEach(file -> {
+				try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+					results.add(gson.fromJson(reader, type));
+				}
+				catch (Exception exc) {
+					System.err.println(String.format("reading %s failed: %s", file, exc.getMessage()));
+				}
+			});
 		}
 		catch (IOException exc) {
 			System.err.println(String.format("listing %s failed: %s", analysisDir, exc.getMessage()));
-			return List.of();
 		}
+		return results;
 	}
 
 	public Path getAnalysisDir() {
@@ -158,25 +155,8 @@ public class GameAnalysisService {
 
 	/** all analyses, newest game first */
 	public List<GameAnalysis> findAll() {
-		List<GameAnalysis> analyses = new ArrayList<>();
-		if (!Files.isDirectory(analysisDir)) {
-			return analyses;
-		}
-		try (Stream<Path> files = Files.list(analysisDir)) {
-			files.filter(file -> file.getFileName().toString().matches("game\\d+-slot\\d+\\.json")).forEach(file -> {
-				try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-					analyses.add(gson.fromJson(reader, GameAnalysis.class));
-				}
-				catch (Exception exc) {
-					System.err.println(String.format("reading analysis %s failed: %s", file, exc.getMessage()));
-				}
-			});
-		}
-		catch (IOException exc) {
-			System.err.println(String.format("listing %s failed: %s", analysisDir, exc.getMessage()));
-		}
-		analyses.sort(Comparator.comparingLong(GameAnalysis::gameId).reversed().thenComparingInt(GameAnalysis::slot));
-		return analyses;
+		return read("game\\d+-slot\\d+", GameAnalysis.class).stream()
+				.sorted(Comparator.comparingLong(GameAnalysis::gameId).reversed().thenComparingInt(GameAnalysis::slot)).toList();
 	}
 
 	/** all player analyses (tools/player_analysis.py), sorted by username */

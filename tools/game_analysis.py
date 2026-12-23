@@ -5,13 +5,14 @@ data/analysis/game<gameid>-slot<slot>.json with
 - economy: per turn planets, clans, mines, factories, defense, money, minerals, ships
 - tech: tech level changes of the own starbases
 - builds: every ship that appeared in the player's fleet, with its equipment
-- contacts / messages: the player's diplomacy and messages with the other players
+- contacts / messages: the player's diplomacy and messages with the other players; a slot whose
+  player changed appears once per player (tools/occupancy.py)
 - milestones: a few key figures of the opening
 The Vaadin view "Spielanalyse" (/analysis) shows these files.
 
 Usage: python -I tools/game_analysis.py [--force] [--slot N] [zip ...]
   without zips all archives in data/games are analysed; existing results are kept
-  unless --force is given. --slot analyses that slot instead of the top officers.
+  unless --force is given. --slot analyses all players of that slot instead of the top officers.
 """
 import argparse
 import html
@@ -23,7 +24,9 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from topofficer_changes import RACES, neo4j_password, query  # noqa: E402
+from occupancy import Occupancy, slot_file  # noqa: E402
+from player_analysis import api  # noqa: E402
+from topofficer_changes import neo4j_password, query  # noqa: E402
 
 TURN_FILE = re.compile(r"player(\d+)-turn(\d+)\.trn")
 # message types of planets.nu (see "messagetype" in the turn files)
@@ -45,34 +48,32 @@ def load_turn(archive, slot, turn):
     return data.get("rst", data)
 
 
-def slot_names(archive, slot_turns):
-    """real usernames per slot; late turns show eliminated players as "dead"."""
-    names = {}
-    for turn in sorted(slot_turns[1]):
-        for player in load_turn(archive, 1, turn)["players"]:
-            if player["username"] not in ("dead", "open", "") and player["id"] not in names:
-                names[player["id"]] = player["username"]
-        if turn > 30 and names:
-            break
-    return names
-
-
 def message_text(body):
     text = re.sub(r"<br\s*/?>", "\n", body or "", flags=re.IGNORECASE)
     return html.unescape(re.sub(r"<[^>]+>", "", text)).strip()
 
 
-def analyse_slot(load, game_id, slot, turns, names, races_by_slot, last_players):
-    """load(slot, turn) returns the turn data ("rst"), from an archive or from the API"""
-    me_name = names.get(slot, "?")
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def analyse_slot(load, game_id, slot, username, turns, occupancy, finish_rank):
+    """load(slot, turn) returns the turn data ("rst"), from an archive or from the API;
+    turns are those in which username played the slot"""
+    me_name = username
     economy, tech, builds, messages = [], [], [], []
     contacts = {}
     known_ships, last_tech, seen_messages = set(), {}, set()
     game_name = None
 
-    def contact(other):
-        return contacts.setdefault(other, {
-            "slot": other, "username": names.get(other, "?"), "race": races_by_slot.get(other, ""),
+    def name_at(other, turn):
+        stay = occupancy.present(other, turn)
+        return stay["username"] if stay else occupancy.label(other, turn)
+
+    def contact(other, turn):
+        name = name_at(other, turn)
+        return contacts.setdefault((other, name), {
+            "slot": other, "username": name, "race": occupancy.race(other, turn),
             "firstMessageTurn": None, "sent": 0, "received": 0,
             "ambassadorSentTurn": None, "ambassadorReceivedTurn": None})
 
@@ -127,30 +128,32 @@ def analyse_slot(load, game_id, slot, turns, names, races_by_slot, last_players)
                 "origin": "start" if turn == 1 else ("gebaut" if (ship["x"], ship["y"]) in starbase_positions else "übernommen")})
 
         for message in data.get("mymessages", []):
-            if message["id"] in seen_messages:
+            if message["id"] in seen_messages or message["turn"] < turns[0]:
+                # the latter belong to a predecessor on the slot
                 continue
             seen_messages.add(message["id"])
             mtype = message.get("messagetype")
             if mtype == DIPLOMACY_TYPE:
                 # ownerid receives the ambassador of target
                 if message["ownerid"] == slot:
-                    entry = contact(message["target"])
+                    entry = contact(message["target"], message["turn"])
                     entry["ambassadorReceivedTurn"] = entry["ambassadorReceivedTurn"] or message["turn"]
                 else:
-                    entry = contact(message["ownerid"])
+                    entry = contact(message["ownerid"], message["turn"])
                     entry["ambassadorSentTurn"] = entry["ambassadorSentTurn"] or message["turn"]
                 continue
             if mtype not in PLAYER_MESSAGE_TYPES:
                 continue
             outgoing = me_name.lower() in message.get("headline", "").lower()
             other = message["target"] if message["ownerid"] == slot else message["ownerid"]
-            if other == slot:
+            if other == slot or (message["ownerid"] != slot and not outgoing):
+                # ownerid is the recipient: the latter were written by the predecessor in the turn of the change
                 continue
-            entry = contact(other)
+            entry = contact(other, message["turn"])
             entry["sent" if outgoing else "received"] += 1
             entry["firstMessageTurn"] = entry["firstMessageTurn"] or message["turn"]
             messages.append({"turn": message["turn"], "direction": "out" if outgoing else "in",
-                             "slot": other, "username": names.get(other, "?"),
+                             "slot": other, "username": name_at(other, message["turn"]),
                              "text": message_text(message.get("body"))})
 
     # one message to several players is stored once per recipient
@@ -174,11 +177,10 @@ def analyse_slot(load, game_id, slot, turns, names, races_by_slot, last_players)
         "contactsWritten": sum(1 for c in contacts.values() if c["sent"]),
         "opening": {str(t): by_turn[t] for t in OPENING_TURNS if t in by_turn},
     }
-    last = last_players.get(slot, {})
     return {
         "gameId": game_id, "gameName": game_name, "slot": slot, "username": me_name,
-        "race": races_by_slot.get(slot, ""), "turns": max(turns),
-        "finishRank": last.get("finishrank"), "generated": datetime.now().isoformat(timespec="seconds"),
+        "race": occupancy.race(slot, turns[-1]), "turns": max(turns),
+        "finishRank": finish_rank, "generated": datetime.now().isoformat(timespec="seconds"),
         "milestones": milestones, "economy": economy, "tech": tech, "builds": builds,
         "contacts": sorted(contacts.values(), key=lambda c: c["slot"]), "messages": messages,
     }
@@ -209,23 +211,26 @@ def main():
                 match = TURN_FILE.fullmatch(name)
                 if match:
                     slot_turns.setdefault(int(match.group(1)), set()).add(int(match.group(2)))
-            names = slot_names(archive, slot_turns)
-            last = load_turn(archive, 1, max(slot_turns[1]))
-            last_players = {p["id"]: p for p in last["players"]}
-            races = {r["id"]: r["name"] for r in last["races"]}
-            races_by_slot = {}
-            for turn in sorted(slot_turns[1])[:5]:
-                for player in load_turn(archive, 1, turn)["players"]:
-                    if player["raceid"]:
-                        races_by_slot.setdefault(player["id"], races.get(player["raceid"], RACES[player["raceid"]] if player["raceid"] < len(RACES) else ""))
-            slots = [args.slot] if args.slot else [s for s, n in names.items() if n.lower() in officers]
-            for slot in slots:
-                target = out_dir / ("game%d-slot%d.json" % (game_id, slot))
+            info = api("game/loadinfo", gameid=game_id)
+            occupancy = Occupancy(info, api)
+            ranks = {player["id"]: player.get("finishrank") for player in info["players"]}
+            players = {(stay["slot"], stay["username"], stay["accountId"]) for stay in occupancy.all_played()
+                       if stay["slot"] in slot_turns
+                       and (stay["slot"] == args.slot if args.slot else stay["username"].lower() in officers)}
+            for slot, username, account_id in sorted(players):
+                target = slot_file(out_dir, "game", game_id, slot, username, account_id, read_json)
                 if target.exists() and not args.force:
                     continue
-                result = analyse_slot(lambda s, t: load_turn(archive, s, t), game_id, slot, sorted(slot_turns[slot]), names, races_by_slot, last_players)
+                stays = occupancy.of_player(slot, username)
+                turns = [turn for turn in sorted(slot_turns[slot])
+                         if any(max(stay["from"], 1) <= turn <= stay["to"] for stay in stays)]
+                if not turns:
+                    continue
+                # the rank belongs to whoever had the slot at the end
+                rank = ranks.get(slot) if stays[-1] is occupancy.played(slot)[-1] else None
+                result = analyse_slot(lambda s, t: load_turn(archive, s, t), game_id, slot, username, turns, occupancy, rank)
                 target.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
-                written.append({"file": str(target), "game": game_id, "slot": slot, "username": result["username"]})
+                written.append({"file": str(target), "game": game_id, "slot": slot, "username": username})
     print(json.dumps({"written": written, "officerSlotsFound": len(written)}, ensure_ascii=False, indent=1))
 
 

@@ -43,7 +43,16 @@ public class PlayerMatrixService {
 		if (!(info.get("game") instanceof Map<?, ?> game) || !(info.get("players") instanceof List<?> slots)) {
 			throw new IllegalArgumentException(String.format("Kein Spiel mit ID %s gefunden", gameId));
 		}
-		List<Participant> participants = parseParticipants(slots);
+		Map<Integer, List<SlotOccupancy>> occupancies = SlotOccupancy.parse(info, turn -> {
+			try {
+				return fetch(template.loadTurn(gameId, turn, 1));
+			}
+			catch (Exception exc) {
+				// the turns of running games are locked: the name of the team has to do
+				return null;
+			}
+		});
+		List<Participant> participants = parseParticipants(slots, occupancies);
 		Map<String, List<GameHistory>> histories = new ConcurrentHashMap<>();
 		progress.accept(0, participants.size());
 		int[] done = { 0 };
@@ -67,14 +76,29 @@ public class PlayerMatrixService {
 			pool.shutdownNow();
 		}
 		return new PlayerMatrix(gameId, String.valueOf(game.get("name")), participants, histories,
-				slots.size() - participants.size());
+				countUnknown(slots, participants, occupancies));
 	}
 
-	/** players with an account, in slot order; eliminated ones are called "dead" */
-	static List<Participant> parseParticipants(List<?> slots) {
+	/** slots nobody with a known account ever played */
+	private static int countUnknown(List<?> slots, List<Participant> participants, Map<Integer, List<SlotOccupancy>> occupancies) {
+		return (int) slots.stream().map(slot -> (Map<?, ?>) slot).filter(player -> participants.stream().map(Participant::accountid)
+				.noneMatch(account -> account.equals(wholeNumber(player.get("accountid"))) || occupancies
+						.getOrDefault(Integer.valueOf(wholeNumber(player.get("id"))), List.of()).stream().anyMatch(stay -> stay.accountid().equals(account))))
+				.count();
+	}
+
+	/** everybody with an account who played, in slot order: also eliminated and replaced players */
+	static List<Participant> parseParticipants(List<?> slots, Map<Integer, List<SlotOccupancy>> occupancies) {
 		List<Participant> participants = new ArrayList<>();
 		for (Object slot : slots) {
 			Map<?, ?> player = (Map<?, ?>) slot;
+			for (SlotOccupancy stay : occupancies.getOrDefault(Integer.valueOf(wholeNumber(player.get("id"))), List.of())) {
+				if (stay.played() && !stay.accountid().equals("0")
+						&& participants.stream().noneMatch(known -> known.accountid().equals(stay.accountid()))) {
+					participants.add(new Participant(stay.accountid(), stay.username(), stay.raceid()));
+				}
+			}
+			// eliminated ones are called "dead" here
 			String accountid = wholeNumber(player.get("accountid"));
 			if (!accountid.equals("0") && !"dead".equals(player.get("username"))
 					&& participants.stream().noneMatch(known -> known.accountid().equals(accountid))) {

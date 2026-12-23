@@ -1,14 +1,11 @@
 package de.witchcafe.planets.ui;
 
-import java.util.Comparator;
-import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import org.jsoup.Jsoup;
 import org.jsoup.safety.Safelist;
@@ -33,6 +30,7 @@ import de.witchcafe.planets.GameAnalysis;
 import de.witchcafe.planets.GameAnalysisService;
 import de.witchcafe.planets.GamesService;
 import de.witchcafe.planets.PlayerMatrixService;
+import de.witchcafe.planets.SlotOccupancy;
 
 /**
  * The details of one game as planets.nu returns them: description, players and all other values,
@@ -42,8 +40,6 @@ class GameDetailsPanel extends TabSheet {
 
 	/** shown at the top or of no use */
 	private static final Set<String> HIDDEN = Set.of("name", "shortdescription", "description", "password", "lastbackuppath");
-
-	private static final Pattern JOINED = Pattern.compile("(.+) has joined the game in slot (\\d+)");
 
 	private final String gameId;
 	private final GamesService gamesService;
@@ -85,14 +81,17 @@ class GameDetailsPanel extends TabSheet {
 		PlayerDeepAnalysisPanel.poll(ui, 1);
 		new Thread(() -> {
 			Map<String, Object> info = null;
+			Map<Integer, List<SlotOccupancy>> occupancies = Map.of();
 			String error = null;
 			try {
 				info = gamesService.loadGameDetails(gameId);
+				occupancies = gamesService.getOccupancies(gameId, info);
 			}
 			catch (Exception exc) {
 				error = String.valueOf(exc.getMessage());
 			}
 			Map<String, Object> loaded = info;
+			Map<Integer, List<SlotOccupancy>> stays = occupancies;
 			String failure = error;
 			ui.access(() -> {
 				PlayerDeepAnalysisPanel.poll(ui, -1);
@@ -105,13 +104,13 @@ class GameDetailsPanel extends TabSheet {
 					details.add(new Span(String.format("Kein Spiel mit ID %s bei planets.nu gefunden.", gameId)), createAnalyses());
 				}
 				else {
-					show(game, maps(loaded.get("players")), slotUsernames(maps(loaded.get("events"))));
+					show(game, createRows(maps(loaded.get("players")), stays));
 				}
 			});
 		}, "game-details-" + gameId).start();
 	}
 
-	private void show(Map<?, ?> game, List<Map<?, ?>> players, Map<String, String> usernames) {
+	private void show(Map<?, ?> game, List<PlayerRow> players) {
 		details.add(new H3(String.format("%s [%s]", text(game, "name"), gameId)));
 		details.add(new Span(String.format("%s · Zug %s · erstellt %s%s", text(game, "statusname"), text(game, "turn"),
 				text(game, "datecreated"), text(game, "dateended").isEmpty() || !"Finished".equals(text(game, "statusname")) ? ""
@@ -123,7 +122,7 @@ class GameDetailsPanel extends TabSheet {
 		// the text comes from the creator of the game
 		details.add(new Html("<div>" + Jsoup.clean(text(game, "description"), Safelist.basic()) + "</div>"));
 
-		details.add(new H4("Spieler"), createPlayers(players, usernames, "Finished".equals(text(game, "statusname"))));
+		details.add(new H4("Spieler"), createPlayers(players, "Finished".equals(text(game, "statusname"))));
 
 		Grid<String> values = new Grid<>();
 		values.addColumn(key -> key).setHeader("Angabe").setAutoWidth(true).setFlexGrow(0);
@@ -158,54 +157,71 @@ class GameDetailsPanel extends TabSheet {
 				? entries.stream().filter(Map.class::isInstance).<Map<?, ?>>map(Map.class::cast).toList() : List.of();
 	}
 
-	/** who joined which slot last: the player list calls eliminated players "dead" */
-	static Map<String, String> slotUsernames(List<Map<?, ?>> events) {
-		Map<String, String> usernames = new HashMap<>();
-		events.stream().sorted(Comparator.comparingDouble((Map<?, ?> event) -> number(event, "turn"))
-				.thenComparingDouble(event -> number(event, "id"))).forEach(event -> {
-					Matcher matcher = JOINED.matcher(text(event, "description"));
-					if ("3".equals(text(event, "eventtype")) && matcher.lookingAt()) {
-						usernames.put(matcher.group(2), matcher.group(1).strip());
-					}
-				});
-		return usernames;
+	/**
+	 * One player on one slot; stay is null if nobody played it.
+	 *
+	 * @param last       the last one on the slot: rank and scores are theirs
+	 * @param lastOfName the last stay of this player, who may have come back
+	 */
+	record PlayerRow(Map<?, ?> slot, SlotOccupancy stay, boolean last, boolean lastOfName) {
 	}
 
-	private static double number(Map<?, ?> values, String key) {
-		return values.get(key) instanceof Number number ? number.doubleValue() : 0;
+	/** the players of each slot one after the other */
+	static List<PlayerRow> createRows(List<Map<?, ?>> players, Map<Integer, List<SlotOccupancy>> occupancies) {
+		List<PlayerRow> rows = new ArrayList<>();
+		for (Map<?, ?> player : players) {
+			List<SlotOccupancy> stays = occupancies.getOrDefault(Integer.valueOf(text(player, "id")), List.of()).stream()
+					.filter(SlotOccupancy::played).toList();
+			if (stays.isEmpty()) {
+				rows.add(new PlayerRow(player, null, true, true));
+			}
+			for (int i = 0; i < stays.size(); i++) {
+				SlotOccupancy stay = stays.get(i);
+				rows.add(new PlayerRow(player, stay, i == stays.size() - 1, stays.subList(i + 1, stays.size()).stream()
+						.noneMatch(later -> later.username().equalsIgnoreCase(stay.username()))));
+			}
+		}
+		return rows;
 	}
 
-	private Grid<Map<?, ?>> createPlayers(List<Map<?, ?>> players, Map<String, String> usernames, boolean finished) {
-		Grid<Map<?, ?>> grid = new Grid<>();
-		grid.addColumn(player -> text(player, "id")).setHeader("Slot").setAutoWidth(true).setFlexGrow(0);
-		grid.addColumn(player -> !"dead".equals(text(player, "username")) ? text(player, "username")
-				: usernames.containsKey(text(player, "id")) ? usernames.get(text(player, "id")) + " (ausgeschieden)" : "ausgeschieden")
-				.setHeader("Spieler").setAutoWidth(true);
+	private Grid<PlayerRow> createPlayers(List<PlayerRow> rows, boolean finished) {
+		Grid<PlayerRow> grid = new Grid<>();
+		grid.addColumn(row -> text(row.slot(), "id")).setHeader("Slot").setAutoWidth(true).setFlexGrow(0);
+		grid.addColumn(row -> row.stay() != null ? row.stay().username() : "open".equals(text(row.slot(), "username")) ? "frei"
+				: text(row.slot(), "username")).setHeader("Spieler").setAutoWidth(true);
+		grid.addColumn(row -> row.stay() == null ? "" : row.stay().turns()).setHeader("Züge").setAutoWidth(true);
 		if (finished) {
 			// the turns of running games are locked
-			grid.addComponentColumn(player -> {
-				String username = usernames.get(text(player, "id"));
-				if (username == null) {
+			grid.addComponentColumn(row -> {
+				if (row.stay() == null || !row.lastOfName()) {
 					return new Span();
 				}
-				int slot = Integer.parseInt(text(player, "id"));
-				Button button = new Button(analysisService.findPostmortem(Long.parseLong(gameId), slot).isPresent()
+				int slot = row.stay().slot();
+				String username = row.stay().username();
+				Button button = new Button(analysisService.findPostmortem(Long.parseLong(gameId), slot, username).isPresent()
 						? "ansehen" : "erstellen …", event -> openPostmortem.accept(slot, username));
 				button.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE, ButtonVariant.LUMO_SMALL);
 				button.setAriaLabel("Post-mortem " + username);
 				return button;
 			}).setHeader("Post-mortem").setAutoWidth(true);
 		}
-		grid.addColumn(player -> PlayerMatrixPanel.race(text(player, "raceid"))).setHeader("Rasse").setAutoWidth(true);
-		grid.addColumn(player -> "0".equals(text(player, "finishrank")) ? "" : text(player, "finishrank")).setHeader("Platz")
-				.setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
-		grid.addColumn(player -> text(player, "planets")).setHeader("Planeten").setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
-		grid.addColumn(player -> text(player, "ships")).setHeader("Schiffe").setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
-		grid.addColumn(player -> text(player, "starbases")).setHeader("Starbases").setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
+		grid.addColumn(row -> PlayerMatrixPanel.race(row.stay() == null ? text(row.slot(), "raceid") : row.stay().raceid()))
+				.setHeader("Rasse").setAutoWidth(true);
+		grid.addColumn(row -> row.stay() == null ? "" : row.stay().end() != null ? row.stay().end() : finished ? "bis zum Ende" : "spielt")
+				.setHeader("Verbleib").setAutoWidth(true);
+		addScore(grid, "Platz", "finishrank");
+		addScore(grid, "Planeten", "planets");
+		addScore(grid, "Schiffe", "ships");
+		addScore(grid, "Starbases", "starbases");
 		grid.addThemeVariants(GridVariant.LUMO_COMPACT, GridVariant.LUMO_ROW_STRIPES);
 		grid.setAllRowsVisible(true);
-		grid.setItems(players);
+		grid.setItems(rows);
 		return grid;
+	}
+
+	private static void addScore(Grid<PlayerRow> grid, String header, String key) {
+		grid.addColumn(row -> !row.last() || "finishrank".equals(key) && "0".equals(text(row.slot(), key)) ? "" : text(row.slot(), key))
+				.setHeader(header).setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
 	}
 
 	/** Gson reads every number as double: 11.0 is shown as 11; empty if there is no value */

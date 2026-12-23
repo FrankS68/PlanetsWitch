@@ -26,7 +26,7 @@ public class DossierRequestService {
 
 	/**
 	 * state is waiting, running, done or failed; message says what came out of the run. kind is
-	 * "postmortem" with gameId and slot, or null for a dossier
+	 * "postmortem" with gameId, slot and username, or null for a dossier
 	 */
 	public record Request(String username, @SerializedName("all") boolean everything, String trigger, String state,
 			String requested, String started, String finished, String message, String kind, Long gameId, Integer slot) {
@@ -47,8 +47,8 @@ public class DossierRequestService {
 		return directory.resolve(username.toLowerCase().replaceAll("[^a-z0-9_-]+", "_") + ".json");
 	}
 
-	private Path file(long gameId, int slot) {
-		return directory.resolve(String.format("postmortem-%d-%d.json", gameId, slot));
+	private Path file(long gameId, int slot, String username) {
+		return directory.resolve(String.format("postmortem-%d-%d-%s", gameId, slot, file(username).getFileName()));
 	}
 
 	/** the last request for the player, if there was one */
@@ -57,8 +57,8 @@ public class DossierRequestService {
 	}
 
 	/** the last request for the post mortem, if there was one */
-	public Optional<Request> findPostmortem(long gameId, int slot) {
-		return read(file(gameId, slot));
+	public Optional<Request> findPostmortem(long gameId, int slot, String username) {
+		return read(file(gameId, slot, username));
 	}
 
 	private Optional<Request> read(Path file) {
@@ -83,7 +83,7 @@ public class DossierRequestService {
 
 	/** files a request for a post mortem unless one is open */
 	public synchronized Request requestPostmortem(long gameId, int slot, String username) throws IOException {
-		return write(file(gameId, slot),
+		return write(file(gameId, slot, username),
 				new Request(username, false, "app", "waiting", now(), null, null, "", "postmortem", gameId, slot));
 	}
 

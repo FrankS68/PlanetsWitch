@@ -8,14 +8,14 @@ dossier answered ends here:
       --all renews the current answers and notes, too.
   python3 -I tools/dossier_run.py request <username> | request-next <n>
       files a request for one player, or for the n most urgent dossiers (Aletheia's daily run)
-  python3 -I tools/dossier_run.py postmortem <gameId> <slot>
+  python3 -I tools/dossier_run.py postmortem <gameId> <slot> [username]
       by hand, the post mortem of one player in one finished game (tools/postmortem.py)
   python3 -I tools/dossier_run.py work
       works off the filed requests one after the other; cron calls it every minute
 
 The app files requests the same way (DossierRequestService): data/dossier-requests/<slug>.json
 with username, all, trigger and state (waiting, running, done, failed); post mortems are
-postmortem-<gameId>-<slot>.json with kind "postmortem", gameId and slot. At most DAILY_LIMIT
+postmortem-<gameId>-<slot>-<slug>.json with kind "postmortem", gameId, slot and username. At most DAILY_LIMIT
 requests of the app are worked on per day. data/dossier-requests/runs.jsonl logs all runs.
 
 Claude gets the data in the prompt and has no tools, so nothing in a player's message can make it
@@ -150,13 +150,13 @@ def run(username, everything=False, with_refresh=True, trigger="hand"):
     return entry
 
 
-def run_postmortem(game_id, slot, trigger="hand"):
-    """the post mortem of one slot in one finished game: numbers, then the text"""
+def run_postmortem(game_id, slot, username=None, trigger="hand"):
+    """the post mortem of one player in one finished game: numbers, then the text"""
     started = datetime.now()
-    entry = {"time": now(), "username": "", "kind": "postmortem", "gameId": game_id, "slot": slot,
+    entry = {"time": now(), "username": username or "", "kind": "postmortem", "gameId": game_id, "slot": slot,
              "trigger": trigger, "ok": False}
     try:
-        post = postmortem.create(game_id, slot)
+        post = postmortem.create(game_id, slot, username)
         entry["username"] = post["username"]
         reply = ask_claude(postmortem.build_context(post), "postmortem_prompt.md", POSTMORTEM_SCHEMA)
         entry.update(tokens(reply))
@@ -225,7 +225,8 @@ def work():
         content = dict(content, state="running", started=now())
         write_json(path, content)
         if content.get("kind") == "postmortem":
-            entry = run_postmortem(int(content["gameId"]), int(content["slot"]), content.get("trigger", "app"))
+            entry = run_postmortem(int(content["gameId"]), int(content["slot"]), content["username"],
+                                   content.get("trigger", "app"))
         else:
             entry = run(content["username"], bool(content.get("all")), trigger=content.get("trigger", "app"))
         write_json(path, dict(content, state="done" if entry["ok"] else "failed", finished=now(),
@@ -257,12 +258,13 @@ def main():
     postmortem_parser = commands.add_parser("postmortem")
     postmortem_parser.add_argument("game", type=int)
     postmortem_parser.add_argument("slot", type=int)
+    postmortem_parser.add_argument("username", nargs="?")
     commands.add_parser("work")
     args = parser.parse_args()
     if args.command in ("run", "postmortem"):
         with lock(wait=True):
             entry = run(args.username, args.all, not args.no_refresh) if args.command == "run" \
-                else run_postmortem(args.game, args.slot)
+                else run_postmortem(args.game, args.slot, args.username)
         print(json.dumps(entry, ensure_ascii=False, indent=1))
         sys.exit(0 if entry["ok"] else 1)
     elif args.command == "work":
