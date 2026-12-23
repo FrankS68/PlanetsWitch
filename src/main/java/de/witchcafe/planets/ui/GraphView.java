@@ -306,6 +306,22 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
         				() -> Notification.show("Keine Spieleranalyse von " + username + " gefunden."));
     }
 
+    /** Called from the context menu of a game: opens its details as tab on the right. */
+    @ClientCallable
+    public void openGameDetails(String gameId, String name) {
+        if (gameId.matches("[0-9]+")) {
+            analysisTabs.openGame(gameId, name);
+        }
+    }
+
+    /** Called from the context menu of a game */
+    @ClientCallable
+    public void openScores(String gameId) {
+        if (gameId.matches("[0-9]+")) {
+            getUI().ifPresent(ui -> ui.navigate("rawscores/" + gameId));
+        }
+    }
+
     @Override
     protected void onAttach(AttachEvent attachEvent) {
         super.onAttach(attachEvent);
@@ -646,8 +662,8 @@ window.handleMenuAction = function(type) {
 		loadAndAdd(`/api/gameinfos/${p.gameId}`, 'Game', 'gameId', p.gameId);
 		reset = true;
 	}
-	if (type === 'scores') window.location.href = `http://localhost:8081/rawscores/${p.gameId}`;
-	if (type === 'details') window.location.href = `http://localhost:8081/details/${p.gameId}`;
+	if (type === 'scores') window.graphView.$server.openScores(String(p.gameId));
+	if (type === 'details') window.graphView.$server.openGameDetails(String(p.gameId), p.name || '');
 	if (type === 'active'){
 		loadAndAdd(`/api/active/${p.name}`, 'Player', 'accountid', p.accountid);
 		reset = true;
@@ -672,7 +688,7 @@ window.handleMenuAction = function(type) {
 			else res.text().then(text => alert('Spieleranalyse fehlgeschlagen: ' + text));
 		});
 	}
-	if (type === 'archive' || type === 'archiveFinished' || type === 'playerAnalysis'){
+	if (['archive', 'archiveFinished', 'playerAnalysis', 'scores', 'details'].includes(type)){
 		document.getElementById('player-context-menu').style.display = 'none';
 		document.getElementById('game-context-menu').style.display = 'none';
 	}

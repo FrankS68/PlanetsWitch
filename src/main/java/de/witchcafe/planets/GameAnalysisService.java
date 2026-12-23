@@ -10,6 +10,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -115,6 +117,23 @@ public class GameAnalysisService {
 		catch (Exception exc) {
 			System.err.println(String.format("reading analysis %s failed: %s", file, exc.getMessage()));
 			return Optional.empty();
+		}
+	}
+
+	/** the analyses of all slots in a game, sorted by slot */
+	public List<GameAnalysis> findByGame(long gameId) {
+		if (!Files.isDirectory(analysisDir)) {
+			return List.of();
+		}
+		Pattern name = Pattern.compile(String.format("game%d-slot(\\d+)\\.json", gameId));
+		try (Stream<Path> files = Files.list(analysisDir)) {
+			return files.map(file -> name.matcher(file.getFileName().toString())).filter(Matcher::matches)
+					.map(matcher -> Integer.parseInt(matcher.group(1))).sorted()
+					.flatMap(slot -> find(gameId, slot).stream()).toList();
+		}
+		catch (IOException exc) {
+			System.err.println(String.format("listing %s failed: %s", analysisDir, exc.getMessage()));
+			return List.of();
 		}
 	}
 

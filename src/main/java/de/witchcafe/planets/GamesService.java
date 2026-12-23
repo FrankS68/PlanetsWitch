@@ -306,6 +306,11 @@ public class GamesService {
         
     }
 
+	/** the game with its players as planets.nu returns it, only for display: nothing is stored */
+	public LinkedTreeMap<String, Object> loadGameDetails(String gameId) {
+		return getLinkedTreeMapFromUrl(getPlanetsTemplate().loadGameInfo(gameId));
+	}
+
 	public LinkedTreeMap<String, Object> getGameInfo(String gameId) {
 		LinkedTreeMap<String, Object> gameInfo = getLinkedTreeMapFromUrl(getPlanetsTemplate().loadGameInfo(gameId));
 		if (gameInfo == null) {
