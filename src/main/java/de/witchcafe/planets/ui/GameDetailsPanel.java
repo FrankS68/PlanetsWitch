@@ -1,9 +1,14 @@
 package de.witchcafe.planets.ui;
 
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.jsoup.Jsoup;
 import org.jsoup.safety.Safelist;
@@ -38,18 +43,24 @@ class GameDetailsPanel extends TabSheet {
 	/** shown at the top or of no use */
 	private static final Set<String> HIDDEN = Set.of("name", "shortdescription", "description", "password", "lastbackuppath");
 
+	private static final Pattern JOINED = Pattern.compile("(.+) has joined the game in slot (\\d+)");
+
 	private final String gameId;
 	private final GamesService gamesService;
 	private final GameAnalysisService analysisService;
 	private final Consumer<GameAnalysis> openAnalysis;
+	/** gets slot and username */
+	private final BiConsumer<Integer, String> openPostmortem;
 	private final VerticalLayout details = new VerticalLayout();
 
 	GameDetailsPanel(String gameId, GamesService gamesService, GameAnalysisService analysisService,
-			PlayerMatrixService matrixService, Consumer<GameAnalysis> openAnalysis) {
+			PlayerMatrixService matrixService, Consumer<GameAnalysis> openAnalysis,
+			BiConsumer<Integer, String> openPostmortem) {
 		this.gameId = gameId;
 		this.gamesService = gamesService;
 		this.analysisService = analysisService;
 		this.openAnalysis = openAnalysis;
+		this.openPostmortem = openPostmortem;
 		setWidthFull();
 		details.setPadding(false);
 		add("Details", details);
@@ -94,13 +105,13 @@ class GameDetailsPanel extends TabSheet {
 					details.add(new Span(String.format("Kein Spiel mit ID %s bei planets.nu gefunden.", gameId)), createAnalyses());
 				}
 				else {
-					show(game, loaded.get("players") instanceof List<?> players ? players : List.of());
+					show(game, maps(loaded.get("players")), slotUsernames(maps(loaded.get("events"))));
 				}
 			});
 		}, "game-details-" + gameId).start();
 	}
 
-	private void show(Map<?, ?> game, List<?> players) {
+	private void show(Map<?, ?> game, List<Map<?, ?>> players, Map<String, String> usernames) {
 		details.add(new H3(String.format("%s [%s]", text(game, "name"), gameId)));
 		details.add(new Span(String.format("%s · Zug %s · erstellt %s%s", text(game, "statusname"), text(game, "turn"),
 				text(game, "datecreated"), text(game, "dateended").isEmpty() || !"Finished".equals(text(game, "statusname")) ? ""
@@ -112,7 +123,7 @@ class GameDetailsPanel extends TabSheet {
 		// the text comes from the creator of the game
 		details.add(new Html("<div>" + Jsoup.clean(text(game, "description"), Safelist.basic()) + "</div>"));
 
-		details.add(new H4("Spieler"), createPlayers(players.stream().filter(Map.class::isInstance).<Map<?, ?>>map(Map.class::cast).toList()));
+		details.add(new H4("Spieler"), createPlayers(players, usernames, "Finished".equals(text(game, "statusname"))));
 
 		Grid<String> values = new Grid<>();
 		values.addColumn(key -> key).setHeader("Angabe").setAutoWidth(true).setFlexGrow(0);
@@ -142,11 +153,49 @@ class GameDetailsPanel extends TabSheet {
 		return row;
 	}
 
-	private static Grid<Map<?, ?>> createPlayers(List<Map<?, ?>> players) {
+	private static List<Map<?, ?>> maps(Object list) {
+		return list instanceof List<?> entries
+				? entries.stream().filter(Map.class::isInstance).<Map<?, ?>>map(Map.class::cast).toList() : List.of();
+	}
+
+	/** who joined which slot last: the player list calls eliminated players "dead" */
+	static Map<String, String> slotUsernames(List<Map<?, ?>> events) {
+		Map<String, String> usernames = new HashMap<>();
+		events.stream().sorted(Comparator.comparingDouble((Map<?, ?> event) -> number(event, "turn"))
+				.thenComparingDouble(event -> number(event, "id"))).forEach(event -> {
+					Matcher matcher = JOINED.matcher(text(event, "description"));
+					if ("3".equals(text(event, "eventtype")) && matcher.lookingAt()) {
+						usernames.put(matcher.group(2), matcher.group(1).strip());
+					}
+				});
+		return usernames;
+	}
+
+	private static double number(Map<?, ?> values, String key) {
+		return values.get(key) instanceof Number number ? number.doubleValue() : 0;
+	}
+
+	private Grid<Map<?, ?>> createPlayers(List<Map<?, ?>> players, Map<String, String> usernames, boolean finished) {
 		Grid<Map<?, ?>> grid = new Grid<>();
 		grid.addColumn(player -> text(player, "id")).setHeader("Slot").setAutoWidth(true).setFlexGrow(0);
-		grid.addColumn(player -> "dead".equals(text(player, "username")) ? "ausgeschieden" : text(player, "username"))
+		grid.addColumn(player -> !"dead".equals(text(player, "username")) ? text(player, "username")
+				: usernames.containsKey(text(player, "id")) ? usernames.get(text(player, "id")) + " (ausgeschieden)" : "ausgeschieden")
 				.setHeader("Spieler").setAutoWidth(true);
+		if (finished) {
+			// the turns of running games are locked
+			grid.addComponentColumn(player -> {
+				String username = usernames.get(text(player, "id"));
+				if (username == null) {
+					return new Span();
+				}
+				int slot = Integer.parseInt(text(player, "id"));
+				Button button = new Button(analysisService.findPostmortem(Long.parseLong(gameId), slot).isPresent()
+						? "ansehen" : "erstellen …", event -> openPostmortem.accept(slot, username));
+				button.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE, ButtonVariant.LUMO_SMALL);
+				button.setAriaLabel("Post-mortem " + username);
+				return button;
+			}).setHeader("Post-mortem").setAutoWidth(true);
+		}
 		grid.addColumn(player -> PlayerMatrixPanel.race(text(player, "raceid"))).setHeader("Rasse").setAutoWidth(true);
 		grid.addColumn(player -> "0".equals(text(player, "finishrank")) ? "" : text(player, "finishrank")).setHeader("Platz")
 				.setTextAlign(ColumnTextAlign.END).setAutoWidth(true);

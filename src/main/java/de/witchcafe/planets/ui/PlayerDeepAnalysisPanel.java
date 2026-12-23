@@ -218,7 +218,7 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 		}
 	}
 
-	private static String describe(Request request) {
+	static String describe(Request request) {
 		return switch (request.state()) {
 		case "waiting" -> String.format("Auftrag von %s wartet, er startet innerhalb einer Minute, sobald kein anderer läuft.",
 				time(request.requested()));

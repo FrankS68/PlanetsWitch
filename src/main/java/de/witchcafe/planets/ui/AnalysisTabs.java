@@ -105,7 +105,14 @@ public class AnalysisTabs extends TabSheet {
 		open("details:" + gameId, name == null || name.isBlank() ? gameId : name, String.format("Spiel %s [%s]",
 				name == null ? "" : name, gameId),
 				() -> new GameDetailsPanel(gameId, gamesService, analysisService, matrixService,
-						this::open));
+						this::open, (slot, username) -> openPostmortem(Long.parseLong(gameId), slot, username)));
+	}
+
+	/** the post mortem of one player in a finished game; the tab offers to create it if there is none */
+	public void openPostmortem(long gameId, int slot, String username) {
+		open("postmortem:" + gameId + ":" + slot, "Post-mortem " + username,
+				String.format("Post-mortem von %s in Spiel %d", username, gameId),
+				() -> new PostmortemPanel(gameId, slot, username, analysisService, requestService, this::open));
 	}
 
 	/** selects the tab if it is already open, otherwise adds it */

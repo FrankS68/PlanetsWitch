@@ -120,6 +120,21 @@ public class GameAnalysisService {
 		}
 	}
 
+	/** the post mortem of one slot in a finished game, empty if there is none yet */
+	public Optional<Postmortem> findPostmortem(long gameId, int slot) {
+		Path file = analysisDir.resolve(String.format("postmortem-game%d-slot%d.json", gameId, slot));
+		if (!Files.isRegularFile(file)) {
+			return Optional.empty();
+		}
+		try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+			return Optional.ofNullable(gson.fromJson(reader, Postmortem.class));
+		}
+		catch (Exception exc) {
+			System.err.println(String.format("reading post mortem %s failed: %s", file, exc.getMessage()));
+			return Optional.empty();
+		}
+	}
+
 	/** the analyses of all slots in a game, sorted by slot */
 	public List<GameAnalysis> findByGame(long gameId) {
 		if (!Files.isDirectory(analysisDir)) {

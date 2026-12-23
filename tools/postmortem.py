@@ -1,0 +1,312 @@
+"""Post mortem of one player in one finished game: what happened, when it turned and why.
+
+Reads all turns of the slot via game/loadturn (public for finished games, ~1 MB per turn, nothing
+of it is stored) and writes data/analysis/postmortem-game<id>-slot<slot>.json with
+- the outcome, alliances and eliminations (from player_analysis.py)
+- losses: every ship that left the fleet, with cause and opponent; planetChanges: planets won and lost
+- opponents: per opponent battles, ships and planets lost to and taken from them
+- swings: the stretches with the biggest gains and losses of planets and warships
+- scores: the curves of the player, the winners and the main opponents
+- "text": the assessment by Claude (written by tools/dossier_run.py), kept when the file is rewritten
+It also writes the game analysis (game<id>-slot<slot>.json) if there is none yet.
+
+Usage: python -I tools/postmortem.py <gameId> <slot>
+  numbers only; "dossier_run.py postmortem <gameId> <slot>" adds the text
+"""
+import argparse
+import json
+import re
+import sys
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from game_analysis import analyse_slot, message_text  # noqa: E402
+from player_analysis import OUTPUT_DIR, RACES, analyse_game, api, slot_usernames  # noqa: E402
+from player_deep_analysis import PREFETCH, TurnLoader  # noqa: E402
+
+FINISHED = 3
+BATTLE_MESSAGE, MINE_MESSAGE = 6, 16
+SWING_TURNS = 8
+KILL = re.compile(r"ID#(\d+) has destroyed the .+? ID#(\d+) under the command of")
+MINE_HIT = re.compile(r"ID#(\d+) has struck a (WEB )?mine", re.IGNORECASE)
+TEXT_LIMIT = 260
+MAX_MESSAGES = 120
+
+
+def postmortem_path(game_id, slot):
+    return OUTPUT_DIR / ("postmortem-game%d-slot%d.json" % (game_id, slot))
+
+
+def write_json(path, content):
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(content, ensure_ascii=False, indent=1), encoding="utf-8")
+    temp.replace(path)
+
+
+class Observer:
+    """hands the turns through to the slot analysis and notes what changed from turn to turn"""
+
+    def __init__(self, loader, slot):
+        self.loader, self.slot = loader, slot
+        self.ships, self.owners = None, None
+        self.losses, self.planet_changes, self.battles, self.kills = [], [], [], []
+        self.mine_hits = Counter()
+
+    def __call__(self, slot, turn):
+        data = self.loader(slot, turn)
+        self.observe(turn, data)
+        return data
+
+    def observe(self, turn, data):
+        slot = self.slot
+        hulls = {hull["id"]: hull["name"] for hull in data["hulls"]}
+        seen = {ship["id"]: ship for ship in data["ships"]}
+        ships = {number: ship for number, ship in seen.items() if ship["ownerid"] == slot}
+        owners = {planet["id"]: planet["ownerid"] for planet in data["planets"]}
+        names = {planet["id"]: planet["name"] for planet in data["planets"]}
+
+        # battles this turn: opponent of each own ship or planet, and of each foreign ship met
+        fought, met = {}, {}
+        for battle in data.get("vcrs", []):
+            if battle["turn"] != turn or slot not in (battle["leftownerid"], battle["rightownerid"]):
+                continue
+            own, other = ("left", "right") if battle["leftownerid"] == slot else ("right", "left")
+            opponent = battle[other + "ownerid"]
+            # battletype 1: the right side is a planet
+            own_planet = battle["battletype"] == 1 and own == "right"
+            if not own_planet:
+                fought[battle[own]["objectid"]] = opponent
+            if not (battle["battletype"] == 1 and other == "right"):
+                met[battle[other]["objectid"]] = opponent
+            self.battles.append({"turn": turn, "opponent": opponent})
+
+        mined = set()
+        for message in data.get("messages", []):
+            if message["turn"] != turn:
+                continue
+            text = message_text(message.get("body"))
+            if message["messagetype"] == MINE_MESSAGE:
+                hit = MINE_HIT.search(text)
+                if hit and self.ships and int(hit.group(1)) in self.ships:
+                    mined.add(int(hit.group(1)))
+            elif message["messagetype"] == BATTLE_MESSAGE:
+                kill = KILL.search(text)
+                if kill and int(kill.group(2)) in met and int(kill.group(2)) not in ships:
+                    entry = {"turn": turn, "shipId": int(kill.group(2)), "opponent": met[int(kill.group(2))]}
+                    if entry not in self.kills:
+                        self.kills.append(entry)
+        self.mine_hits[turn] = len(mined)
+
+        if self.ships is not None:
+            for number, ship in self.ships.items():
+                if number in ships and ships[number]["hullid"] == ship["hullid"]:
+                    continue
+                now = seen.get(number)
+                if now and now["ownerid"] not in (0, slot) and now["hullid"] == ship["hullid"]:
+                    cause = "im Kampf gekapert" if number in fought else "abgegeben oder gekapert"
+                    opponent = now["ownerid"]
+                elif number in fought:
+                    cause, opponent = "im Kampf verloren", fought[number]
+                elif number in mined:
+                    cause, opponent = "auf Mine gelaufen", None
+                else:
+                    cause, opponent = "ohne Kampf verschwunden", None
+                self.losses.append({
+                    "turn": turn, "shipId": number, "hull": hulls.get(ship["hullid"], "?"),
+                    "warship": bool(ship["beams"] or ship["torps"] or ship["bays"]),
+                    "cause": cause, "opponent": opponent})
+            for planet, owner in owners.items():
+                before = self.owners.get(planet, 0)
+                if before != owner and slot in (before, owner):
+                    self.planet_changes.append({
+                        "turn": turn, "planetId": planet, "planet": names[planet],
+                        "won": owner == slot, "opponent": (before if owner == slot else owner) or None})
+        self.ships, self.owners = ships, owners
+
+
+def swings(curve, key, minimum):
+    """the biggest non-overlapping gains and losses within SWING_TURNS turns"""
+    by_turn = {point["turn"]: point[key] for point in curve}
+    steps = [(by_turn[turn] - by_turn[turn - SWING_TURNS], turn - SWING_TURNS, turn)
+             for turn in by_turn if turn - SWING_TURNS in by_turn]
+    found = []
+    for direction, count in ((-1, 3), (1, 2)):
+        chosen = []
+        for change, start, end in sorted(steps, key=lambda step: (step[0] * -direction, step[2])):
+            if change * direction < minimum or len(chosen) == count:
+                break
+            if all(end <= other["from"] or start >= other["to"] for other in chosen):
+                chosen.append({"value": key, "from": start, "to": end, "before": by_turn[start],
+                               "after": by_turn[end], "change": change})
+        found += chosen
+    return sorted(found, key=lambda swing: swing["from"])
+
+
+def create(game_id, slot):
+    """computes and stores the numbers; returns the post mortem"""
+    info = api("game/loadinfo", gameid=game_id)
+    if not info.get("game"):
+        raise ValueError("Spiel %d nicht gefunden" % game_id)
+    if info["game"]["status"] != FINISHED:
+        raise ValueError("Das Spiel ist noch nicht beendet, seine Züge sind gesperrt")
+    names = slot_usernames(info["events"])
+    username = names.get(slot)
+    if not username:
+        raise ValueError("Kein Spieler auf Slot %d bekannt" % slot)
+    profile = api("account/loadprofile", username=username)
+    if not profile.get("success"):
+        raise ValueError("Spieler %s nicht gefunden" % username)
+    username = profile["account"]["username"]
+    history = api("account/history", accountid=profile["account"]["id"])["history"]
+    entry = next((entry for entry in history if entry["gameid"] == game_id), None)
+    if entry is None:
+        raise ValueError("Spiel %d fehlt in der Historie von %s" % (game_id, username))
+    game = analyse_game(entry, username)
+    if game["slot"] != slot:
+        raise ValueError("%s spielte auf Slot %s, nicht auf Slot %d" % (username, game["slot"], slot))
+
+    races = {player["id"]: RACES[player["raceid"]] for player in info["players"] if player["raceid"] < len(RACES)}
+    race_ids = {player["id"]: player["raceid"] for player in info["players"]}
+    turns = list(range(max(game["turnJoined"], 1), game["lastAliveTurn"] + 1))
+    with ThreadPoolExecutor(PREFETCH) as pool:
+        observer = Observer(TurnLoader(game_id, slot, turns, pool), slot)
+        analysis = analyse_slot(observer, game_id, slot, turns, names, races, {slot: {"finishrank": game["finishRank"]}})
+    analysis["username"] = username
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    game_file = OUTPUT_DIR / ("game%d-slot%d.json" % (game_id, slot))
+    if not game_file.exists():
+        write_json(game_file, analysis)
+
+    def person(number):
+        return {"slot": number, "username": names.get(number, "Slot %d" % number),
+                "race": "%s (%d)" % (races.get(number, "?"), race_ids.get(number, 0))}
+
+    opponents = {}
+
+    def count(number, key, turn, amount=1):
+        if number:
+            found = opponents.setdefault(number, dict(
+                person(number), battles=0, firstBattleTurn=None, shipsLost=0, shipsDestroyed=0, planetsLost=0, planetsWon=0))
+            found[key] += amount
+            if key == "battles" and found["firstBattleTurn"] is None:
+                found["firstBattleTurn"] = turn
+
+    for battle in observer.battles:
+        count(battle["opponent"], "battles", battle["turn"])
+    for kill in observer.kills:
+        count(kill["opponent"], "shipsDestroyed", kill["turn"])
+    for loss in observer.losses:
+        if loss["cause"].startswith("im Kampf"):
+            count(loss["opponent"], "shipsLost", loss["turn"])
+    for change in observer.planet_changes:
+        count(change["opponent"], "planetsWon" if change["won"] else "planetsLost", change["turn"])
+    ranked = sorted(opponents.values(), key=lambda found: -(found["battles"] + 3 * (found["planetsLost"] + found["planetsWon"])))
+
+    winners = {name.lower().strip() for name in game["winners"]}
+    compared = [slot] + [number for number, name in sorted(names.items()) if name.lower().strip() in winners and number != slot]
+    compared += [found["slot"] for found in ranked if found["slot"] not in compared][:2]
+    scores = {number: [] for number in compared}
+    for score in sorted(api("game/loadscores", gameid=game_id)["scores"], key=lambda score: score["turn"]):
+        if score["ownerid"] in scores:
+            scores[score["ownerid"]].append({
+                "turn": score["turn"], "planets": score["planets"], "warships": score["capitalships"],
+                "starbases": score["starbases"], "military": score["militaryscore"]})
+
+    for item in observer.losses + observer.planet_changes:
+        item["opponentName"] = names.get(item["opponent"], "") if item["opponent"] else ""
+    played = [point for point in game["curve"] if turns[0] <= point["turn"] <= turns[-1]]
+    result = {
+        "gameId": game_id, "gameName": game["gameName"].strip(), "gameType": game["gameType"], "slot": slot,
+        "username": username, "race": person(slot)["race"], "outcome": game["outcome"], "category": game["category"],
+        "winners": [name.strip() for name in game["winners"]], "players": game["players"], "turns": game["turns"],
+        "turnJoined": game["turnJoined"], "lastTurn": game["lastAliveTurn"], "turnsMissed": game["turnsMissed"],
+        "generated": datetime.now().isoformat(timespec="seconds"),
+        "peakPlanets": game["peakPlanets"], "peakPlanetsTurn": game["peakPlanetsTurn"],
+        "alliances": game["alliances"], "deaths": game["deaths"],
+        "mineHits": sum(observer.mine_hits.values()),
+        "opponents": ranked, "losses": observer.losses, "planetChanges": observer.planet_changes,
+        "swings": swings(played, "planets", 3) + swings(played, "capitalShips", 3),
+        "scores": [dict(person(number), winner=names.get(number, "").lower().strip() in winners, curve=curve)
+                   for number, curve in scores.items()],
+    }
+    target = postmortem_path(game_id, slot)
+    if target.exists():
+        result["text"] = json.loads(target.read_text(encoding="utf-8")).get("text")
+    write_json(target, result)
+    return result
+
+
+def short(text):
+    text = " ".join(text.split())
+    return text if len(text) <= TEXT_LIMIT else text[:TEXT_LIMIT] + " …"
+
+
+def build_context(post):
+    """what Claude needs for the assessment, condensed to stretches of ten turns"""
+    analysis = json.loads((OUTPUT_DIR / ("game%d-slot%d.json" % (post["gameId"], post["slot"]))).read_text(encoding="utf-8"))
+    first, last = max(post["turnJoined"], 1), post["lastTurn"]
+
+    def stretch(turn):
+        start = (turn - 1) // 10 * 10 + 1
+        return "Zug %d-%d" % (start, start + 9)
+
+    def grouped(entries, label):
+        groups = {}
+        for item in entries:
+            groups.setdefault(stretch(item["turn"]), Counter())[label(item)] += 1
+        return {key: dict(counter.most_common(8)) for key, counter in groups.items()}
+
+    messages = [message for message in analysis["messages"] if message["text"].strip()]
+    chosen = sorted(messages, key=lambda message: -len(message["text"]))[:MAX_MESSAGES]
+    sample = {turn for turn in range(first, last + 1) if turn % 5 == 0} | {first, last}
+    return {
+        **{key: post[key] for key in (
+            "gameName", "gameId", "gameType", "username", "race", "outcome", "winners", "players", "turns", "turnJoined",
+            "lastTurn", "turnsMissed", "peakPlanets", "peakPlanetsTurn", "alliances", "deaths", "mineHits", "opponents",
+            "swings")},
+        "milestones": {key: value for key, value in analysis["milestones"].items() if key != "opening"},
+        "economy": [{key: value for key, value in point.items() if key != "ships"}
+                    for point in analysis["economy"] if point["turn"] in sample],
+        "comparison": [{"username": player["username"], "race": player["race"], "winner": player["winner"],
+                        "curve": [point for point in player["curve"] if point["turn"] % 10 == 0 or point["turn"] == last]}
+                       for player in post["scores"]],
+        "built": grouped([build for build in analysis["builds"] if build["origin"] == "gebaut"],
+                         lambda build: "%s%s" % (build["hull"], "" if build["warship"] else " (Frachter)")),
+        "shipLosses": grouped(post["losses"], lambda loss: "%s, %s%s" % (
+            loss["hull"], loss["cause"], ": " + loss["opponentName"] if loss["opponentName"] else "")),
+        "planetChanges": grouped(post["planetChanges"], lambda change: "%s%s" % (
+            "gewonnen" if change["won"] else "verloren",
+            " (%s)" % change["opponentName"] if change["opponentName"] else " (kein Gegner sichtbar)")),
+        "messages": {"total": len(messages), "shown": len(chosen), "list": [
+            {"turn": message["turn"], "dir": message["direction"],
+             "with": message["recipients"] if message["direction"] == "out" else [message["username"]],
+             "text": short(message["text"])}
+            for message in sorted(chosen, key=lambda message: message["turn"])]},
+    }
+
+
+def save_text(post, text):
+    path = postmortem_path(post["gameId"], post["slot"])
+    content = json.loads(path.read_text(encoding="utf-8"))
+    content["text"] = dict(text, written=datetime.now().isoformat(timespec="seconds"))
+    write_json(path, content)
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("game", type=int)
+    parser.add_argument("slot", type=int)
+    args = parser.parse_args()
+    post = create(args.game, args.slot)
+    print(json.dumps({key: post[key] for key in ("username", "race", "outcome", "opponents", "swings", "mineHits")}
+                     | {"losses": len(post["losses"]), "planetChanges": len(post["planetChanges"]),
+                        "contextCharacters": len(json.dumps(build_context(post), ensure_ascii=False))},
+                     ensure_ascii=False, indent=1))
+
+
+if __name__ == "__main__":
+    main()
