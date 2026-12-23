@@ -63,7 +63,15 @@ ab. Abgearbeitet werden sie jede Minute von der Crontab (ohne Auftrag kein Claud
 * * * * * cd $HOME/planetswitch && python3 -I tools/dossier_run.py work >> $HOME/agenten/logs/dossier-work.log 2>&1
 ```
 
-Aus der App sind höchstens 5 Läufe pro Tag möglich (`DAILY_LIMIT`). Alle Läufe mit Dauer und Tokens
+**Post-mortems** (ein Spieler in einem beendeten Spiel) gehen denselben Weg: `tools/postmortem.py` rechnet die
+Zahlen aus allen Zügen des Spielers aus, danach schreibt Claude die Einschätzung. Aufträge heißen
+`postmortem-<spiel>-<slot>.json`, das Ergebnis liegt in `data/analysis/postmortem-game<spiel>-slot<slot>.json`.
+
+```bash
+ssh spiekeroog 'cd ~/planetswitch && python3 -I tools/dossier_run.py postmortem <spiel-id> <slot>'
+```
+
+Aus der App sind (Dossiers und Post-mortems zusammen) höchstens 5 Läufe pro Tag möglich (`DAILY_LIMIT`). Alle Läufe mit Dauer und Tokens
 stehen in `data/dossier-requests/runs.jsonl`.
 
 ## Logbücher

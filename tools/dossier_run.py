@@ -8,15 +8,18 @@ dossier answered ends here:
       --all renews the current answers and notes, too.
   python3 -I tools/dossier_run.py request <username> | request-next <n>
       files a request for one player, or for the n most urgent dossiers (Aletheia's daily run)
+  python3 -I tools/dossier_run.py postmortem <gameId> <slot>
+      by hand, the post mortem of one player in one finished game (tools/postmortem.py)
   python3 -I tools/dossier_run.py work
       works off the filed requests one after the other; cron calls it every minute
 
 The app files requests the same way (DossierRequestService): data/dossier-requests/<slug>.json
-with username, all, trigger and state (waiting, running, done, failed). At most DAILY_LIMIT
+with username, all, trigger and state (waiting, running, done, failed); post mortems are
+postmortem-<gameId>-<slot>.json with kind "postmortem", gameId and slot. At most DAILY_LIMIT
 requests of the app are worked on per day. data/dossier-requests/runs.jsonl logs all runs.
 
 Claude gets the data in the prompt and has no tools, so nothing in a player's message can make it
-do anything; it only returns the answers as JSON (tools/dossier_prompt.md).
+do anything; it only returns the answers as JSON (tools/dossier_prompt.md, postmortem_prompt.md).
 """
 import argparse
 import json
@@ -29,6 +32,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import postmortem  # noqa: E402
 from dossier import build_context, dossier_path, find_work, save  # noqa: E402
 
 TOOLS = Path(__file__).resolve().parent
@@ -44,6 +48,15 @@ SCHEMA = {
             "type": "object", "additionalProperties": False, "required": ["id", "text"],
             "properties": {"id": {"type": "string"}, "text": {"type": "string"}}}},
         "notes": {"type": "array", "items": {"type": "string"}}}}
+PARAGRAPHS = {"type": "array", "items": {"type": "string"}}
+POSTMORTEM_SCHEMA = {
+    "type": "object", "additionalProperties": False,
+    "required": ["summary", "turningPoints", "strengths", "mistakes", "lessons"],
+    "properties": {
+        "summary": PARAGRAPHS, "strengths": PARAGRAPHS, "mistakes": PARAGRAPHS, "lessons": PARAGRAPHS,
+        "turningPoints": {"type": "array", "items": {
+            "type": "object", "additionalProperties": False, "required": ["turn", "title", "text"],
+            "properties": {"turn": {"type": "integer"}, "title": {"type": "string"}, "text": {"type": "string"}}}}}}
 
 
 class RunError(Exception):
@@ -74,11 +87,11 @@ def refresh(username):
             raise RunError("%s: %s" % (script, (result.stderr.strip().splitlines() or ["?"])[-1]))
 
 
-def call_claude(prompt, env):
+def call_claude(prompt, env, schema):
     model_file = AGENTS / "aletheia.model"
     model = model_file.read_text().strip() if model_file.exists() else DEFAULT_MODEL
     command = ["claude", "-p", "--model", model, "--tools", "", "--strict-mcp-config", "--safe-mode",
-               "--no-session-persistence", "--output-format", "json", "--json-schema", json.dumps(SCHEMA)]
+               "--no-session-persistence", "--output-format", "json", "--json-schema", json.dumps(schema)]
     # an empty directory: no project instructions and hooks
     with tempfile.TemporaryDirectory() as directory:
         result = subprocess.run(command, input=prompt, cwd=directory, env=env, capture_output=True,
@@ -89,15 +102,15 @@ def call_claude(prompt, env):
         return {"is_error": True, "result": (result.stderr or result.stdout).strip()[-300:]}
 
 
-def ask_claude(context):
+def ask_claude(context, prompt_file="dossier_prompt.md", schema=SCHEMA):
     prompt = "%s\n<dossier>\n%s\n</dossier>\n" % (
-        (TOOLS / "dossier_prompt.md").read_text(encoding="utf-8"), json.dumps(context, ensure_ascii=False))
+        (TOOLS / prompt_file).read_text(encoding="utf-8"), json.dumps(context, ensure_ascii=False))
     env = dict(os.environ, PATH="%s:%s" % (Path.home() / ".local" / "bin", os.environ.get("PATH", "")))
     env.pop("CLAUDECODE", None)
-    reply = call_claude(prompt, env)
+    reply = call_claude(prompt, env, schema)
     if reply.get("is_error") and "authenticate" in str(reply.get("result")) and TOKEN_FILE.exists():
         # same fallback as run-agent.sh when the normal login has expired
-        reply = call_claude(prompt, dict(env, CLAUDE_CODE_OAUTH_TOKEN=TOKEN_FILE.read_text().strip()))
+        reply = call_claude(prompt, dict(env, CLAUDE_CODE_OAUTH_TOKEN=TOKEN_FILE.read_text().strip()), schema)
     if reply.get("is_error") or not reply.get("structured_output"):
         raise RunError("Claude: %s" % (str(reply.get("result"))[:300] or "keine Antwort"))
     return reply
@@ -123,24 +136,51 @@ def run(username, everything=False, with_refresh=True, trigger="hand"):
             "answers": {answer["id"]: answer["text"] for answer in output["answers"]
                         if answer["id"] in asked and answer["text"].strip()},
             "notes": output["notes"] if context["notes"]["state"] != "current" else []})
-        usage = reply.get("usage", {})
+        entry.update(tokens(reply))
         entry.update(
             ok=not stored["stillPending"], answers=stored["answers"], notes=stored["notes"],
             message="%d Antworten%s geschrieben.%s" % (
                 stored["answers"], " und Einschätzung" if stored["notes"] else "",
-                " Offen blieben: %s" % ", ".join(stored["stillPending"]) if stored["stillPending"] else ""),
-            inputTokens=sum(usage.get(key) or 0 for key in (
-                "input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")),
-            outputTokens=usage.get("output_tokens"))
+                " Offen blieben: %s" % ", ".join(stored["stillPending"]) if stored["stillPending"] else ""))
     except (RunError, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
         # no command line in the message: it would contain the whole prompt setup
         entry["message"] = "Zeitüberschreitung" if isinstance(error, subprocess.TimeoutExpired) else str(error)
     finally:
-        entry["seconds"] = round((datetime.now() - started).total_seconds())
-        REQUESTS.mkdir(parents=True, exist_ok=True)
-        with open(REQUESTS / "runs.jsonl", "a", encoding="utf-8") as log:
-            log.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        log_run(entry, started)
     return entry
+
+
+def run_postmortem(game_id, slot, trigger="hand"):
+    """the post mortem of one slot in one finished game: numbers, then the text"""
+    started = datetime.now()
+    entry = {"time": now(), "username": "", "kind": "postmortem", "gameId": game_id, "slot": slot,
+             "trigger": trigger, "ok": False}
+    try:
+        post = postmortem.create(game_id, slot)
+        entry["username"] = post["username"]
+        reply = ask_claude(postmortem.build_context(post), "postmortem_prompt.md", POSTMORTEM_SCHEMA)
+        entry.update(tokens(reply))
+        postmortem.save_text(post, reply["structured_output"])
+        entry.update(ok=True, message="Post-mortem geschrieben.")
+    except (RunError, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
+        entry["message"] = "Zeitüberschreitung" if isinstance(error, subprocess.TimeoutExpired) else str(error)
+    finally:
+        log_run(entry, started)
+    return entry
+
+
+def tokens(reply):
+    usage = reply.get("usage", {})
+    return {"inputTokens": sum(usage.get(key) or 0 for key in (
+                "input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")),
+            "outputTokens": usage.get("output_tokens")}
+
+
+def log_run(entry, started):
+    entry["seconds"] = round((datetime.now() - started).total_seconds())
+    REQUESTS.mkdir(parents=True, exist_ok=True)
+    with open(REQUESTS / "runs.jsonl", "a", encoding="utf-8") as log:
+        log.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
 
 def request(username, trigger):
@@ -184,7 +224,10 @@ def work():
             continue
         content = dict(content, state="running", started=now())
         write_json(path, content)
-        entry = run(content["username"], bool(content.get("all")), trigger=content.get("trigger", "app"))
+        if content.get("kind") == "postmortem":
+            entry = run_postmortem(int(content["gameId"]), int(content["slot"]), content.get("trigger", "app"))
+        else:
+            entry = run(content["username"], bool(content.get("all")), trigger=content.get("trigger", "app"))
         write_json(path, dict(content, state="done" if entry["ok"] else "failed", finished=now(),
                               message=entry["message"]))
 
@@ -211,11 +254,15 @@ def main():
     run_parser.add_argument("--no-refresh", action="store_true")
     commands.add_parser("request").add_argument("username")
     commands.add_parser("request-next").add_argument("count", type=int)
+    postmortem_parser = commands.add_parser("postmortem")
+    postmortem_parser.add_argument("game", type=int)
+    postmortem_parser.add_argument("slot", type=int)
     commands.add_parser("work")
     args = parser.parse_args()
-    if args.command == "run":
+    if args.command in ("run", "postmortem"):
         with lock(wait=True):
-            entry = run(args.username, args.all, not args.no_refresh)
+            entry = run(args.username, args.all, not args.no_refresh) if args.command == "run" \
+                else run_postmortem(args.game, args.slot)
         print(json.dumps(entry, ensure_ascii=False, indent=1))
         sys.exit(0 if entry["ok"] else 1)
     elif args.command == "work":

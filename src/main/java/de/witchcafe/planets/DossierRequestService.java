@@ -17,16 +17,19 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.annotations.SerializedName;
 
 /**
- * Asks for a run on one player dossier. The app cannot start Claude itself (it runs in a container),
+ * Asks for a run on one player dossier or one post mortem. The app cannot start Claude itself (it runs in a container),
  * so it files a request in data/dossier-requests; tools/dossier_run.py on the host works it off and
  * writes the state back into the same file.
  */
 @Service
 public class DossierRequestService {
 
-	/** state is waiting, running, done or failed; message says what came out of the run */
+	/**
+	 * state is waiting, running, done or failed; message says what came out of the run. kind is
+	 * "postmortem" with gameId and slot, or null for a dossier
+	 */
 	public record Request(String username, @SerializedName("all") boolean everything, String trigger, String state,
-			String requested, String started, String finished, String message) {
+			String requested, String started, String finished, String message, String kind, Long gameId, Integer slot) {
 
 		public boolean isOpen() {
 			return "waiting".equals(state) || "running".equals(state);
@@ -44,9 +47,21 @@ public class DossierRequestService {
 		return directory.resolve(username.toLowerCase().replaceAll("[^a-z0-9_-]+", "_") + ".json");
 	}
 
+	private Path file(long gameId, int slot) {
+		return directory.resolve(String.format("postmortem-%d-%d.json", gameId, slot));
+	}
+
 	/** the last request for the player, if there was one */
 	public Optional<Request> find(String username) {
-		Path file = file(username);
+		return read(file(username));
+	}
+
+	/** the last request for the post mortem, if there was one */
+	public Optional<Request> findPostmortem(long gameId, int slot) {
+		return read(file(gameId, slot));
+	}
+
+	private Optional<Request> read(Path file) {
 		if (!Files.isRegularFile(file)) {
 			return Optional.empty();
 		}
@@ -63,14 +78,25 @@ public class DossierRequestService {
 	 * files a request unless one is open; everything renews the current answers, too
 	 */
 	public synchronized Request request(String username, boolean everything) throws IOException {
-		Optional<Request> open = find(username).filter(Request::isOpen);
+		return write(file(username), new Request(username, everything, "app", "waiting", now(), null, null, "", null, null, null));
+	}
+
+	/** files a request for a post mortem unless one is open */
+	public synchronized Request requestPostmortem(long gameId, int slot, String username) throws IOException {
+		return write(file(gameId, slot),
+				new Request(username, false, "app", "waiting", now(), null, null, "", "postmortem", gameId, slot));
+	}
+
+	private static String now() {
+		return LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString();
+	}
+
+	private Request write(Path file, Request request) throws IOException {
+		Optional<Request> open = read(file).filter(Request::isOpen);
 		if (open.isPresent()) {
 			return open.get();
 		}
-		Request request = new Request(username, everything, "app", "waiting",
-				LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString(), null, null, "");
 		Files.createDirectories(directory);
-		Path file = file(username);
 		Path temp = file.resolveSibling(file.getFileName() + ".new");
 		Files.writeString(temp, gson.toJson(request), StandardCharsets.UTF_8);
 		Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
