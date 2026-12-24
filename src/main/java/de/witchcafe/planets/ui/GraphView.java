@@ -32,6 +32,8 @@ import com.vaadin.flow.router.Route;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import com.vaadin.flow.spring.annotation.UIScope;
 
+import jakarta.annotation.security.PermitAll;
+
 import de.witchcafe.base.ui.component.ViewToolbar;
 import de.witchcafe.planets.GameAnalysisService;
 import de.witchcafe.planets.RecentGamesService;
@@ -40,6 +42,7 @@ import de.witchcafe.planets.SavedSearchService;
 import de.witchcafe.planets.ui.GraphFilter.Condition;
 import de.witchcafe.planets.ui.GraphFilter.Operator;
 
+@PermitAll
 @Route("graph")
 @PageTitle("Konstellationen")
 @Menu(order = 0, icon = "vaadin:star", title = "Konstellationen")

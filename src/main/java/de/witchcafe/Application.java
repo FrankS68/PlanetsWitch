@@ -3,7 +3,7 @@ package de.witchcafe;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
-import org.springframework.data.neo4j.repository.config.EnableNeo4jRepositories;
+import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 import com.vaadin.flow.component.dependency.JsModule;
@@ -22,8 +22,9 @@ import com.vaadin.flow.theme.lumo.Lumo;
 // @JsModule("apexcharts") // Vite weiß automatisch, wo in node_modules die main-Datei liegt
 // @JsModule("@appreciated/apexcharts-flow/apexcharts-wrapper.ts")
 // @NpmPackage(value = "@webcomponents/shadycss", version = "1.11.2")
-@EnableNeo4jRepositories(basePackages = "de.witchcafe.planets")
-@EntityScan(basePackages = "de.witchcafe.planets")
+// planets data lives in Neo4j (see Neo4jConfig), JPA/H2 only holds the users of witch-auth
+@EnableJpaRepositories(basePackages = "de.witchcafe.auth.domain")
+@EntityScan(basePackages = { "de.witchcafe.planets", "de.witchcafe.auth.domain" })
 @EnableScheduling
 public class Application implements AppShellConfigurator {
 

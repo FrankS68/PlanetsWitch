@@ -3,6 +3,8 @@ package de.witchcafe.base.ui;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.HasElement;
 import com.vaadin.flow.component.applayout.AppLayout;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.Icon;
@@ -14,12 +16,17 @@ import com.vaadin.flow.component.sidenav.SideNavItem;
 import com.vaadin.flow.router.Layout;
 import com.vaadin.flow.server.menu.MenuConfiguration;
 import com.vaadin.flow.server.menu.MenuEntry;
+import com.vaadin.flow.spring.security.AuthenticationContext;
 
+import de.witchcafe.auth.AppUserInfo;
+import de.witchcafe.auth.CurrentUser;
 import de.witchcafe.planets.ui.AnalysisTabs;
+import jakarta.annotation.security.PermitAll;
 
 import static com.vaadin.flow.theme.lumo.LumoUtility.*;
 
 @Layout
+@PermitAll
 public final class MainLayout extends AppLayout {
 
     /** the player and game analyses, to the right of the route's view while at least one is open */
@@ -27,10 +34,11 @@ public final class MainLayout extends AppLayout {
     private final SplitLayout split = new SplitLayout();
     private Component routeContent;
 
-    MainLayout(AnalysisTabs analysisTabs) {
+    MainLayout(AnalysisTabs analysisTabs, CurrentUser currentUser, AuthenticationContext authenticationContext) {
         this.analysisTabs = analysisTabs;
         setPrimarySection(Section.DRAWER);
         addToDrawer(createHeader(), new Scroller(createSideNav()));
+        currentUser.get().ifPresent(user -> addToDrawer(createUserFooter(user, authenticationContext)));
         split.setSizeFull();
         split.setSplitterPosition(55);
         analysisTabs.setOnChange(this::arrangeContent);
@@ -80,6 +88,18 @@ public final class MainLayout extends AppLayout {
         var header = new Div(appLogo, appName);
         header.addClassNames(Display.FLEX, Padding.MEDIUM, Gap.MEDIUM, AlignItems.CENTER);
         return header;
+    }
+
+    private Div createUserFooter(AppUserInfo user, AuthenticationContext authenticationContext) {
+        var name = new Span(user.getFullName());
+        var logout = new Button("Abmelden", VaadinIcon.SIGN_OUT.create(), e -> authenticationContext.logout());
+        logout.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+
+        var footer = new Div(name, logout);
+        // inline: the Lumo utility classes are not loaded in this app
+        footer.getStyle().set("display", "flex").set("align-items", "center")
+                .set("justify-content", "space-between").set("padding", "var(--lumo-space-s) var(--lumo-space-m)");
+        return footer;
     }
 
     private SideNav createSideNav() {

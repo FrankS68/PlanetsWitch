@@ -11,7 +11,7 @@ import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
+import jakarta.annotation.security.PermitAll;
 
 import de.witchcafe.planets.GameAnalysisService;
 import de.witchcafe.planets.PlayerAnalysis;
@@ -22,7 +22,7 @@ import de.witchcafe.planets.PlayerAnalysis;
  */
 @Route("playeranalysis")
 @PageTitle("Spieleranalyse")
-@AnonymousAllowed
+@PermitAll
 @Menu(order = 0, icon = "vaadin:user-card", title = "Spieleranalyse")
 public class PlayerAnalysisView extends VerticalLayout implements BeforeEnterObserver {
 

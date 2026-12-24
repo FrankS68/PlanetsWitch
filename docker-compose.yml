@@ -29,7 +29,10 @@ services:
       retries: 30
 
   app:
-    build: .
+    build:
+      context: .
+      secrets:
+        - github_token
     image: planetswitch:latest
     restart: unless-stopped
     # same uid as the owner of ./data, so files the app writes stay editable on the host
@@ -47,12 +50,22 @@ services:
       NEO4J_HTTP: http://neo4j:7474
       NEO4J_PASSWORD: ${NEO4J_PASSWORD}
       HOME: /tmp
+      # login with a planets.nu account, see witch-auth
+      WITCH_AUTH_PLANETS_ALLOWED_USERS: ${PLANETS_ALLOWED_USERS:-}
+      WITCH_AUTH_FIRST_ADMIN_USER: ${FIRST_ADMIN_USER:-}
+      # bearer token for /api/**, used by Aletheia
+      PLANETSWITCH_API_TOKEN: ${API_TOKEN:-}
     ports:
       - "${APP_PORT:-8081}:8081"
     volumes:
       - ./data:/app/data
       - ./tools:/app/tools:ro
       - ./planets-credentials.properties:/app/planets-credentials.properties:ro
+
+secrets:
+  # GitHub token with scope read:packages, only used while building (see Dockerfile)
+  github_token:
+    file: ./.github_token
 
 volumes:
   neo4j-data:

@@ -25,7 +25,7 @@ import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
+import jakarta.annotation.security.PermitAll;
 
 import de.witchcafe.planets.PlayerPairService;
 import de.witchcafe.planets.PlayerPairService.PlayerPair;
@@ -37,7 +37,7 @@ import de.witchcafe.planets.PlayerPairService.SharedGame;
  */
 @Route("playerpairs")
 @PageTitle("Spielerpaare")
-@AnonymousAllowed
+@PermitAll
 @Menu(order = 0, icon = "vaadin:users", title = "Spielerpaare")
 public class PlayerPairsView extends VerticalLayout implements BeforeEnterObserver {
 

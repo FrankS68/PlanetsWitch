@@ -9,14 +9,14 @@ import com.vaadin.flow.router.HasUrlParameter;
 import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
+import jakarta.annotation.security.PermitAll;
 import de.witchcafe.planets.GamesService;
 import de.witchcafe.planets.Score;
 import java.util.List;
 
 @Route("ScoreShipss/:gameId?")
 @PageTitle("Score Ship List")
-@AnonymousAllowed
+@PermitAll
 @Menu(order = 0, icon = "vaadin:clipboard-check", title = "Score Ships List")
 class ScoreShipsReportView extends Main implements HasUrlParameter<String> {
 

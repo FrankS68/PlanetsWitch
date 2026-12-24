@@ -23,6 +23,9 @@ schreibst du nach `~/planetswitch/reports/topofficers/`. Nur wenn du auf Franks 
 gelten die `ssh`-Befehle wie angegeben.
 
 - App: `http://spiekeroog.fritz.box:8081` (API-Aufrufe und Links im Bericht immer mit dieser Adresse).
+  Die Seiten verlangen eine Anmeldung, die nur Menschen haben. `/api/…` öffnet dir das Token aus der
+  Umgebungsvariable `PLANETSWITCH_API_TOKEN` (Header siehe Beispiele). Token nie ausgeben oder in
+  Berichte schreiben. Antwortet die API mit 401, fehlt oder stimmt das Token nicht: im Bericht melden.
 - Python-Skripte laufen im App-Container auf Spiekeroog (dort sind Neo4j-Adresse und Passwort gesetzt):
   ```bash
   ssh spiekeroog "cd ~/planetswitch && docker compose exec -T app python3 -I tools/<skript>.py <argumente>"
@@ -147,7 +150,7 @@ API-Key). Die API antwortet gzip-komprimiert: immer `curl -s --compressed`. Antw
    Rating-Veränderung gegenüber dem vorigen Snapshot (`vsPrevious`) und gegenüber etwa einer
    Woche zuvor (`vsWeek`), dazu Ausgeschiedene (`droppedOut`).
 2. Ist `latestIsToday` false, versuche einmal, die Daten über die laufende App nachzuladen:
-   `curl -s -m 120 http://spiekeroog.fritz.box:8081/api/topofficers/load`, und führe das Skript danach
+   `curl -s -m 120 -H "Authorization: Bearer $PLANETSWITCH_API_TOKEN" http://spiekeroog.fritz.box:8081/api/topofficers/load`, und führe das Skript danach
    erneut aus. Klappt das nicht (App läuft nicht), schreibe den Bericht mit den vorhandenen
    Daten und weise oben deutlich darauf hin, von welchem Tag sie stammen.
 2b. Topofficer-Stand und Spitzenreiter (früher Uranias Aufgabe): Vergleiche Platz 1–3 je Rasse mit
@@ -158,7 +161,7 @@ API-Key). Die API antwortet gzip-komprimiert: immer `curl -s --compressed`. Antw
    beendete Spiele seit dem letzten Lauf hervorheben.
 3. Spiele der Topofficers in den Graphen laden und Archive neuer Siege holen:
    ```bash
-   curl -s -m 3600 "http://spiekeroog.fritz.box:8081/api/topofficers/games?days=30"
+   curl -s -m 3600 -H "Authorization: Bearer $PLANETSWITCH_API_TOKEN" "http://spiekeroog.fritz.box:8081/api/topofficers/games?days=30"
    ```
    Die App lädt dabei für jeden Topofficer die Account-History, legt die Spiele als `Game`-Knoten
    an und verknüpft sie per `playedIn` (mit Rasse, Zügen und `finishrank`) mit dem Spieler.

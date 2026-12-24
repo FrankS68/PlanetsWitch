@@ -12,7 +12,7 @@ import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
+import jakarta.annotation.security.PermitAll;
 import com.vaadin.flow.theme.lumo.LumoUtility;
 
 import de.witchcafe.planets.Event;
@@ -20,7 +20,7 @@ import de.witchcafe.planets.Game;
 import de.witchcafe.planets.GamesService;
 
 @PageTitle("Game Events")
-@AnonymousAllowed
+@PermitAll
 // @Menu(order = 0, icon = "vaadin:clipboard-check", title = "Raw Score List")
 @Route("events/:gameId?")
 public class GameEventsView extends Main implements BeforeEnterObserver{

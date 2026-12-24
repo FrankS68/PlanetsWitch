@@ -22,7 +22,7 @@ import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
+import jakarta.annotation.security.PermitAll;
 
 import de.witchcafe.planets.DeepQuestion;
 import de.witchcafe.planets.DeepQuestionService;
@@ -37,7 +37,7 @@ import de.witchcafe.planets.PlayerDeepAnalysis.Answer;
  */
 @Route("vertiefung-fragen")
 @PageTitle("Vertiefungsfragen")
-@AnonymousAllowed
+@PermitAll
 @Menu(order = 0.5, icon = "vaadin:question-circle-o", title = "Vertiefungsfragen")
 public class DeepQuestionsView extends VerticalLayout implements BeforeEnterObserver {
 

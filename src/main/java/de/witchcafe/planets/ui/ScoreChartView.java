@@ -10,14 +10,14 @@ import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
+import jakarta.annotation.security.PermitAll;
 
 import de.witchcafe.planets.Game;
 import de.witchcafe.planets.GamesService;
 
 /** one kind of score of all slots by turn, with the changes of players */
 @PageTitle("Score List")
-@AnonymousAllowed
+@PermitAll
 @Route("shipscores/:gameId/:gameType")
 public class ScoreChartView extends VerticalLayout implements BeforeEnterObserver {
 

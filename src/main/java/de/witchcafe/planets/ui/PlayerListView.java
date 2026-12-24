@@ -10,7 +10,7 @@ import com.vaadin.flow.data.provider.ListDataProvider;
 import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
+import jakarta.annotation.security.PermitAll;
 
 import de.witchcafe.planets.GamesService;
 import de.witchcafe.planets.Player;
@@ -18,7 +18,7 @@ import de.witchcafe.planets.PlayerRepository;
 
 @Route("players")
 @PageTitle("Player List")
-@AnonymousAllowed
+@PermitAll
 
 @Menu(order = 0, icon = "vaadin:clipboard-check", title = "Player List")
 class PlayerListView extends Main {

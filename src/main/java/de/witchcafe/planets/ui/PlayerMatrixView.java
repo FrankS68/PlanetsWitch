@@ -14,7 +14,7 @@ import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
+import jakarta.annotation.security.PermitAll;
 
 import de.witchcafe.planets.PlayerMatrixService;
 
@@ -25,7 +25,7 @@ import de.witchcafe.planets.PlayerMatrixService;
  */
 @Route("playermatrix")
 @PageTitle("Spieler-Matrix")
-@AnonymousAllowed
+@PermitAll
 @Menu(order = 0, icon = "vaadin:grid", title = "Spieler-Matrix")
 public class PlayerMatrixView extends VerticalLayout implements BeforeEnterObserver {
 

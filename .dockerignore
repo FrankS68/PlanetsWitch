@@ -9,5 +9,6 @@ reports/
 **/__pycache__/
 planets-credentials.properties
 .env
+.github_token
 result.json
 queries.cypher
