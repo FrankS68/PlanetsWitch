@@ -56,6 +56,10 @@ public class Player {
 		gamesPlayed.add(playedIn);
 	}
 
+	boolean isLinkedTo(Game game) {
+		return findLink(game) != null;
+	}
+
 	private PlayedIn findLink(Game game) {
 		if (gamesPlayed == null) {
 			gamesPlayed = new HashSet<PlayedIn>();
