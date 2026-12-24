@@ -34,4 +34,11 @@ class GameDetailsPanelTests {
 		assertEquals(List.of(false, true, true), rows.stream().map(PlayerRow::last).toList());
 		assertEquals(List.of(false, true, true), rows.stream().map(PlayerRow::lastOfName).toList());
 	}
+
+	@Test
+	void racesHaveNameAndId() {
+		assertEquals("Privateer Bands (5)", PlayerMatrixPanel.race("5"));
+		assertEquals("unbekannt (99)", PlayerMatrixPanel.race("99"));
+		assertEquals("", PlayerMatrixPanel.race(null));
+	}
 }
