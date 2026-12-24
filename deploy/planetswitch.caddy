@@ -5,12 +5,6 @@ https://spiekeroog.fritz.box:8443 {
 	tls internal
 	@homenet remote_ip 192.168.178.0/24 172.22.0.1/32
 	handle @homenet {
-		# the graph view talks to Neo4j by websocket on "/", everything of Vaadin has its own path
-		@bolt {
-			path /
-			header Upgrade websocket
-		}
-		reverse_proxy @bolt planetswitch-neo4j:7687
 		reverse_proxy planetswitch-app:8081 {
 			# without the port redirects would lead to 443, which belongs to SilverBullet
 			header_up X-Forwarded-Port 8443

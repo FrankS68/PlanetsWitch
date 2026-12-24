@@ -24,11 +24,11 @@ anmelden. planetswitch nutzt von planets.nu nur die API-Anmeldung mit Name und P
 ## Consequences
 
 - Der Docker-Build braucht ein GitHub-Token (`read:packages`) in `.github_token`.
-- https liefert der Caddy auf Spiekeroog (`deploy/planetswitch.caddy`, Port 8443, nur Heimnetz). Auf
-  einer https-Seite läuft auch die Graph-Verbindung zu Neo4j über diese Adresse.
+- https liefert der Caddy auf Spiekeroog (`deploy/planetswitch.caddy`, Port 8443, nur Heimnetz). Die
+  Graph-Verbindung zu Neo4j lief zunächst auch darüber, seit ADR 0007 nicht mehr.
 - Port 8081 bleibt für Aletheia ohne https offen; Menschen melden sich dort nicht an.
-- Neo4j ist weiter direkt erreichbar, und die Graph-Ansicht gibt ihr Passwort an den Browser. Vor
-  einem Zugang von außen muss das gelöst sein.
+- Neo4j war weiter direkt erreichbar, und die Graph-Ansicht gab ihr Passwort an den Browser. Gelöst
+  mit ADR 0007.
 
 ## Rejected alternatives
 
