@@ -37,6 +37,9 @@ import jakarta.annotation.security.PermitAll;
 import de.witchcafe.base.ui.component.ViewToolbar;
 import de.witchcafe.planets.GameAnalysisService;
 import de.witchcafe.planets.RecentGamesService;
+import com.vaadin.flow.spring.security.AuthenticationContext;
+import de.witchcafe.auth.AppRoles;
+import de.witchcafe.auth.CurrentUser;
 import de.witchcafe.planets.SavedSearch;
 import de.witchcafe.planets.SavedSearchService;
 import de.witchcafe.planets.ui.GraphFilter.Condition;
@@ -88,6 +91,7 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
 
 	private final RecentGamesService recentGamesService;
 	private final SavedSearchService savedSearchService;
+	private final SavedSearchService.User user;
 	private final Neo4jClient neo4jClient;
 	private final String neo4jUri;
 	private final String neo4jUser;
@@ -99,11 +103,15 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
     		AnalysisTabs analysisTabs,
     		GameAnalysisService analysisService,
     		RecentGamesService recentGamesService,
+    		CurrentUser currentUser,
+    		AuthenticationContext authenticationContext,
     		// the browser connects itself, so in docker it needs the host's address, not the service name
     		@Value("${planetswitch.graph.neo4j-uri:${spring.neo4j.uri}}") String neo4jUri,
     		@Value("${spring.neo4j.authentication.username}") String neo4jUser,
     		@Value("${spring.neo4j.authentication.password:}") String neo4jPassword) {
         this.savedSearchService = savedSearchService;
+        this.user = new SavedSearchService.User(currentUser.require().getUserId().toString(),
+        		authenticationContext.hasRole(AppRoles.ADMIN));
         this.neo4jClient = neo4jClient;
         this.analysisTabs = analysisTabs;
         this.analysisService = analysisService;
@@ -115,7 +123,7 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
         setPadding(false);
 
         savedSearches.setPlaceholder("Gespeicherte Suche ...");
-        savedSearches.setItemLabelGenerator(SavedSearch::getName);
+        savedSearches.setItemLabelGenerator(this::searchLabel);
         savedSearches.setClearButtonVisible(true);
         savedSearches.addValueChangeListener(e -> {
         	if (e.isFromClient() && e.getValue() != null) {
@@ -157,7 +165,7 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
         showStartView = false;
         filter.fromJson(search.getFilterJson());
         GraphFilterDialog dialog = getFilterDialog();
-        dialog.setSearchName(search.getName());
+        dialog.setSearch(search.getName(), search.isPublic());
         if (search.getCypher() != null) {
             dialog.refresh();
             dialog.setCustomCypher(search.getCypher());
@@ -169,11 +177,22 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
 
     private void refreshSavedSearches() {
         SavedSearch selected = savedSearches.getValue();
-        List<SavedSearch> all = savedSearchService.findAll();
+        List<SavedSearch> all = savedSearchService.findVisible(user);
         savedSearches.setItems(all);
-        // reselect by name, the saved entities are new instances
+        // reselect by name and visibility, the saved entities are new instances
         savedSearches.setValue(selected == null ? null
-        		: all.stream().filter(s -> s.getName().equals(selected.getName())).findFirst().orElse(null));
+        		: all.stream().filter(s -> s.getName().equals(selected.getName()) && s.isPublic() == selected.isPublic())
+        				.findFirst().orElse(null));
+    }
+
+    /** marks public searches, those of other users with their name */
+    private String searchLabel(SavedSearch search) {
+        if (!search.isPublic()) {
+            return search.getName();
+        }
+        String owner = search.getOwner();
+        return search.getName() + (owner == null || owner.equals(user.id()) ? " (öffentlich)"
+        		: " (öffentlich, von " + owner.substring(owner.indexOf(':') + 1) + ")");
     }
 
     /** replaces the shown graph */
@@ -295,7 +314,7 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
 
     private GraphFilterDialog getFilterDialog() {
         if (filterDialog == null) {
-            filterDialog = new GraphFilterDialog(filter, this::applyFromDialog, savedSearchService, this::refreshSavedSearches);
+            filterDialog = new GraphFilterDialog(filter, this::applyFromDialog, savedSearchService, user, this::refreshSavedSearches);
         }
         return filterDialog;
     }

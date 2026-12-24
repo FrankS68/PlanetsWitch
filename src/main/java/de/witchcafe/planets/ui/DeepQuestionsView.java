@@ -22,8 +22,9 @@ import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
-import jakarta.annotation.security.PermitAll;
+import jakarta.annotation.security.RolesAllowed;
 
+import de.witchcafe.auth.AppRoles;
 import de.witchcafe.planets.DeepQuestion;
 import de.witchcafe.planets.DeepQuestionService;
 import de.witchcafe.planets.GameAnalysisService;
@@ -33,11 +34,11 @@ import de.witchcafe.planets.PlayerDeepAnalysis.Answer;
 /**
  * The questions the deep player analyses (dossiers) answer: the automatic ones from the numbers
  * of tools/player_deep_analysis.py and the ones Aletheia answers per dossier. New questions added
- * here are answered by Aletheia in her next daily runs.
+ * here are answered by Aletheia in her next daily runs. Only for admins.
  */
 @Route("vertiefung-fragen")
 @PageTitle("Vertiefungsfragen")
-@PermitAll
+@RolesAllowed(AppRoles.ADMIN)
 @Menu(order = 0.5, icon = "vaadin:question-circle-o", title = "Vertiefungsfragen")
 public class DeepQuestionsView extends VerticalLayout implements BeforeEnterObserver {
 
