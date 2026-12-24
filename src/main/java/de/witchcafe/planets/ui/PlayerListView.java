@@ -28,12 +28,15 @@ class PlayerListView extends Main {
 	private ListDataProvider<Player> dataProvider;
 
 
-    PlayerListView(GamesService gamesService,PlayerRepository repository) {
+    PlayerListView(GamesService gamesService,PlayerRepository repository, AnalysisTabs analysisTabs) {
         this.gamesService = gamesService;
         this.repository = repository;
 
         Grid<Player> grid = new Grid<>(Player.class);
-        grid.getColumnByKey("id").setVisible(false);
+        // the name first, so it stays visible beside the analysis tabs
+        grid.setColumns("name", "accountid", "historyLoaded", "activeGamesLoaded");
+        grid.addComponentColumn(player -> analysisTabs.createPlayerButton(player.getName()))
+        		.setHeader("Spieleranalyse").setAutoWidth(true).setFlexGrow(0).setFrozenToEnd(true);
         dataProvider = new ListDataProvider<Player>(new ArrayList<Player>());
         grid.setDataProvider(dataProvider);
         add(grid);
@@ -47,6 +50,9 @@ class PlayerListView extends Main {
     @Override
     protected void onAttach(AttachEvent attachEvent) {
         super.onAttach(attachEvent);
+        // the view is attached again when the first analysis tab opens or the last one closes
+        dataProvider.getItems().clear();
         dataProvider.getItems().addAll(repository.findAll());
+        dataProvider.refreshAll();
     }
 }

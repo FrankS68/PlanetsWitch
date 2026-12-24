@@ -364,9 +364,7 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
     /** Called from the context menu after the player analysis was written: opens it as tab on the right. */
     @ClientCallable
     public void openPlayerAnalysis(String username) {
-        analysisService.findAllPlayers().stream()
-        		.filter(analysis -> analysis.username().equalsIgnoreCase(username))
-        		.findFirst()
+        analysisService.findPlayer(username)
         		.ifPresentOrElse(analysisTabs::open,
         				() -> Notification.show("Keine Spieleranalyse von " + username + " gefunden."));
     }

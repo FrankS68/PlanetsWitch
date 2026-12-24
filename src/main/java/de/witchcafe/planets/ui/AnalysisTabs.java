@@ -1,15 +1,19 @@
 package de.witchcafe.planets.ui;
 
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.VaadinIcon;
+import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.orderedlayout.Scroller;
 import com.vaadin.flow.component.tabs.Tab;
 import com.vaadin.flow.component.tabs.TabSheet;
@@ -34,6 +38,8 @@ public class AnalysisTabs extends TabSheet {
 
 	/** open tabs by key, e.g. "player:konstantin" or "game:633782:7" */
 	private final Map<String, Tab> tabs = new LinkedHashMap<>();
+	/** players (lower case) whose analysis is being created */
+	private final Set<String> running = new HashSet<>();
 	private Runnable onChange = () -> {
 	};
 
@@ -65,6 +71,60 @@ public class AnalysisTabs extends TabSheet {
 	public void open(PlayerAnalysis player) {
 		open("player:" + player.username().toLowerCase(), player.username(), "Spieleranalyse von " + player.username(),
 				() -> createPlayerContent(player));
+	}
+
+	/**
+	 * Button for lists of players: opens the player's analysis as tab. If there is none yet, it is
+	 * created first, which takes some seconds (last finished games from api.planets.nu).
+	 */
+	Button createPlayerButton(String username) {
+		String label = "Analyse";
+		Button button = new Button(label, VaadinIcon.USER_CARD.create());
+		button.addThemeVariants(ButtonVariant.LUMO_SMALL);
+		button.setTooltipText("Spieleranalyse von " + username);
+		button.setEnabled(username != null && !username.isBlank());
+		button.addClickListener(event -> analysisService.findPlayer(username).ifPresentOrElse(this::open, () -> {
+			// the grid creates new buttons when scrolling, so the button alone does not prevent a second run
+			if (!running.add(username.toLowerCase())) {
+				Notification.show("Die Spieleranalyse von " + username + " wird gerade erstellt.");
+				return;
+			}
+			button.setEnabled(false);
+			button.setText("Läuft …");
+			createAnalysis(username, () -> {
+				button.setText(label);
+				button.setEnabled(true);
+			});
+		}));
+		return button;
+	}
+
+	/** runs the analysis in the background and opens it; whenDone is called in any case */
+	private void createAnalysis(String username, Runnable whenDone) {
+		UI ui = UI.getCurrent();
+		PlayerDeepAnalysisPanel.poll(ui, 1);
+		new Thread(() -> {
+			String error = null;
+			try {
+				analysisService.runPlayerAnalysis(username);
+			}
+			catch (Exception exc) {
+				System.err.println(exc.getMessage());
+				error = exc.getMessage();
+			}
+			String failure = error;
+			ui.access(() -> {
+				PlayerDeepAnalysisPanel.poll(ui, -1);
+				running.remove(username.toLowerCase());
+				whenDone.run();
+				if (failure != null) {
+					Notification.show("Spieleranalyse fehlgeschlagen: " + failure, 8000, Notification.Position.MIDDLE);
+					return;
+				}
+				analysisService.findPlayer(username).ifPresentOrElse(this::open,
+						() -> Notification.show("Keine Spieleranalyse von " + username + " gefunden."));
+			});
+		}, "player-analysis-" + username).start();
 	}
 
 	/**
