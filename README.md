@@ -10,6 +10,8 @@ App und eigene Neo4j laufen per `docker-compose.yml`; das Image baut auch auf ar
 git clone <repo> planetswitch && cd planetswitch
 cp .env.example .env                       # NEO4J_PASSWORD, PUBLIC_HOST eintragen
 cp planets-credentials.properties.example planets-credentials.properties   # planets.nu-Login
+# .env: FIRST_ADMIN_USER und API_TOKEN setzen, sonst kommt niemand hinein; weitere Benutzer schaltet der Admin in der App frei
+# .github_token: GitHub-Token (read:packages) für witch-parent und witch-auth
 docker compose up -d --build
 ```
 

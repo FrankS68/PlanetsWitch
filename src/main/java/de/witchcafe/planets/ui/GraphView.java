@@ -32,6 +32,8 @@ import com.vaadin.flow.router.Route;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import com.vaadin.flow.spring.annotation.UIScope;
 
+import jakarta.annotation.security.PermitAll;
+
 import de.witchcafe.base.ui.component.ViewToolbar;
 import de.witchcafe.planets.GameAnalysisService;
 import de.witchcafe.planets.RecentGamesService;
@@ -40,6 +42,7 @@ import de.witchcafe.planets.SavedSearchService;
 import de.witchcafe.planets.ui.GraphFilter.Condition;
 import de.witchcafe.planets.ui.GraphFilter.Operator;
 
+@PermitAll
 @Route("graph")
 @PageTitle("Konstellationen")
 @Menu(order = 0, icon = "vaadin:star", title = "Konstellationen")
@@ -517,7 +520,11 @@ window.drawembedded = function() {
 		neo4j: {
 			serverUrl: __NEO4J_URI__,
 			serverUser: __NEO4J_USER__,
-			serverPassword: __NEO4J_PASSWORD__
+			serverPassword: __NEO4J_PASSWORD__,
+			// not by "bolt+s://": neovis always adds its own defaults for these two options
+			driverConfig: window.location.protocol === "https:"
+				? { encrypted: true, trust: "TRUST_SYSTEM_CA_SIGNED_CERTIFICATES" }
+				: { encrypted: false }
 		},
 		visConfig: {
 			nodes: {
@@ -806,10 +813,21 @@ window.handleMenuAction = function(type) {
 	private String withNeo4jConfig(String script) {
 		Gson gson = new Gson();
 		return script
-				.replace("__NEO4J_URI__", gson.toJson(neo4jUri))
+				.replace("__NEO4J_URI__", neo4jUriScript(gson.toJson(neo4jUri)))
 				.replace("__NEO4J_USER__", gson.toJson(neo4jUser))
 				.replace("__NEO4J_PASSWORD__", gson.toJson(neo4jPassword))
 				.replace("__INITIAL_CYPHER__", gson.toJson(currentCypher()));
+	}
+
+	/**
+	 * JS expression for the address of Neo4j: on a http page the configured one. On a https page the
+	 * browser refuses unencrypted connections, so there the graph uses the address of the page
+	 * itself; the reverse proxy passes these websockets on to Neo4j (see deploy/planetswitch.caddy).
+	 */
+	static String neo4jUriScript(String configuredUri) {
+		return "(window.location.protocol === \"https:\""
+				+ " ? \"bolt://\" + window.location.hostname + \":\" + (window.location.port || \"443\")"
+				+ " : " + configuredUri + ")";
 	}
 
 	private String createLabelSection() {

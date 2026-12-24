@@ -66,7 +66,7 @@ public class GamesService {
     }
 
     @EventListener(ApplicationReadyEvent.class)
-    @Transactional()
+    @Transactional("neo4jTransactionManager")
     public void initDatabaseData() {
     	try {
 	        for (String poi : pois) {
@@ -119,7 +119,7 @@ public class GamesService {
 		return gamesRepository.findByGameId(game.getGameId());
 	}
     
-    @Transactional(readOnly = true)
+    @Transactional(transactionManager = "neo4jTransactionManager", readOnly = true)
     public List<Game> list(Pageable pageable) {
         return gamesRepository.findAllBy(pageable).toList();
     }
@@ -334,7 +334,7 @@ public class GamesService {
 	 * each linked to its player (created if not yet known) via "officerOf".
 	 * Also keeps one snapshot per officer and day for the history chart.
 	 */
-	@Transactional()
+	@Transactional("neo4jTransactionManager")
 	public ArrayList<Officer> loadTopOfficers() {
 		ArrayList<Officer> officers = new ArrayList<Officer>();
 		Date loaded = new Date();

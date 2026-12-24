@@ -1,0 +1,19 @@
+# Addition for hosts with the shared Caddy (docker network "proxy"), see deploy/planetswitch.caddy.
+# Enable in .env: COMPOSE_FILE=docker-compose.yml:docker-compose.caddy.yml
+services:
+  neo4j:
+    networks:
+      default:
+      proxy:
+        aliases:
+          - planetswitch-neo4j
+  app:
+    networks:
+      default:
+      proxy:
+        aliases:
+          - planetswitch-app
+
+networks:
+  proxy:
+    external: true

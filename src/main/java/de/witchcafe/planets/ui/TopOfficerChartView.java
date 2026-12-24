@@ -32,7 +32,7 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouteAlias;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
+import jakarta.annotation.security.PermitAll;
 
 import de.witchcafe.planets.Officer;
 import de.witchcafe.planets.OfficerRepository;
@@ -43,7 +43,7 @@ import de.witchcafe.planets.OfficerSnapshotRepository;
 // the former address, e.g. used in the reports of the Aletheia agent
 @RouteAlias("topofficers")
 @PageTitle("Top Officers")
-@AnonymousAllowed
+@PermitAll
 @Menu(order = -1, icon = "vaadin:trophy", title = "Top Officers")
 public class TopOfficerChartView extends VerticalLayout {
 

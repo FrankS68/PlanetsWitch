@@ -22,7 +22,7 @@ import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
+import jakarta.annotation.security.PermitAll;
 import com.vaadin.flow.theme.lumo.LumoUtility;
 
 import de.witchcafe.base.ui.component.ViewToolbar;
@@ -31,7 +31,7 @@ import de.witchcafe.planets.GamesService;
 import de.witchcafe.planets.Score;
 
 @PageTitle("Raw Score List")
-@AnonymousAllowed
+@PermitAll
 // @Menu(order = 0, icon = "vaadin:clipboard-check", title = "Raw Score List")
 @Route("rawscores/:gameId?")
 class ScoreListView extends Main implements BeforeEnterObserver{

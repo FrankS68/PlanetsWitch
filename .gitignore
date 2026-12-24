@@ -32,4 +32,5 @@ __pycache__/
 
 # docker-compose.yml secrets and neo4j dumps
 .env
+.github_token
 /backup/

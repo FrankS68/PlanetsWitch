@@ -27,7 +27,7 @@ import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouteParam;
 import com.vaadin.flow.router.RouteParameters;
 import com.vaadin.flow.router.RouterLink;
-import com.vaadin.flow.server.auth.AnonymousAllowed;
+import jakarta.annotation.security.PermitAll;
 import com.vaadin.flow.theme.lumo.LumoUtility;
 
 import de.witchcafe.base.ui.component.ViewToolbar;
@@ -36,7 +36,7 @@ import de.witchcafe.planets.GamesService;
 
 @Route("Games")
 @PageTitle("Game List")
-@AnonymousAllowed
+@PermitAll
 
 @Menu(order = 0, icon = "vaadin:clipboard-check", title = "Game List")
 class GameListView extends Main implements BeforeEnterObserver {
