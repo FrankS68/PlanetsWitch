@@ -1,0 +1,22 @@
+# Addition for IONOS (https://planets.witchcafe.de behind the nginx of the host), see docs/ionos.md.
+# Enable in .env: COMPOSE_FILE=docker-compose.yml:docker-compose.ionos.yml
+services:
+  neo4j:
+    # reachable for the app only
+    ports: !reset []
+    environment:
+      # the server has 8 GB for all apps and no swap
+      NEO4J_server_memory_heap_max__size: 512M
+      NEO4J_server_memory_pagecache_size: 256M
+  app:
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx640m
+    ports: !override
+      - "127.0.0.1:8086:8081"
+
+networks:
+  default:
+    ipam:
+      config:
+        # fixed, because the app only believes X-Forwarded-* from 172.16.0.0/12 (application-prod.properties)
+        - subnet: 172.28.86.0/24

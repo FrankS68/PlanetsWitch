@@ -19,6 +19,7 @@ Details und Historie: Memory `spiekeroog-server`. Stand dieser Datei: 2026-11-16
   Client-ID und Secret von Discord trägt er auf der Seite „Anmeldung“ ein;
   Adresse für Menschen `https://spiekeroog.fritz.box:8443` über Caddy (`deploy/planetswitch.caddy`);
   `/api/…` nur mit `API_TOKEN`, dasselbe Token steht als `PLANETSWITCH_API_TOKEN` in `~/.config/agenten/aletheia.env`.
+- Öffentliche Instanz auf IONOS: [ionos.md](ionos.md).
 - Code aktualisieren: `git fetch && git merge --ff-only PlanetsWitch/main`.
 - Python-Tools laufen im App-Container:
   `docker compose exec -T app python3 -I tools/<skript>.py` (`./tools` ist read-only gemountet).
