@@ -12,7 +12,7 @@ import org.springframework.data.neo4j.core.schema.Relationship;
 
 /**
  * An officer (one per account and race) as listed in the "topofficers" section of
- * http://api.planets.nu/account/leaderboard.
+ * https://api.planets.nu/account/leaderboard.
  */
 @Node("Officer")
 public class Officer {

@@ -29,7 +29,7 @@ OUTPUT_DIR = Path(__file__).resolve().parent.parent / "data" / "analysis"
 
 
 def api(path, **parameters):
-    url = "http://api.planets.nu/%s?%s" % (path, urllib.parse.urlencode(parameters))
+    url = "https://api.planets.nu/%s?%s" % (path, urllib.parse.urlencode(parameters))
     request = urllib.request.Request(url, headers={"Accept-Encoding": "gzip"})
     with urllib.request.urlopen(request, timeout=120) as response:
         raw = response.read()

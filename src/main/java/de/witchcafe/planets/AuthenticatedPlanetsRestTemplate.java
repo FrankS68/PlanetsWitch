@@ -47,7 +47,7 @@ public class AuthenticatedPlanetsRestTemplate extends PlanetsRestTemplate {
 					"planets.username / planets.password not configured, see %s.example", CREDENTIALS_FILE));
 		}
 		// uri variables get url-encoded, so passwords containing e.g. '@' or '&' work
-		String loginResult = getForObject("http://api.planets.nu/login?username={username}&password={password}",
+		String loginResult = getForObject("https://api.planets.nu/login?username={username}&password={password}",
 				String.class, username, password);
 		HashMap loginValues = new Gson().fromJson(loginResult,HashMap.class);
 		isAuthenticated = "true".equals(loginValues.get("success").toString());
