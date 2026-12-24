@@ -13,7 +13,7 @@ class PlanetsRestTests {
 
 	@Test
 	void test() {
-		ResponseEntity<String> gamesResult = pTemplate.getForEntity("http://api.planets.nu/games/list?username=Lomize", String.class);
+		ResponseEntity<String> gamesResult = pTemplate.getForEntity("https://api.planets.nu/games/list?username=Lomize", String.class);
 		assertNotNull(gamesResult);
 		System.out.println(gamesResult);
 	}

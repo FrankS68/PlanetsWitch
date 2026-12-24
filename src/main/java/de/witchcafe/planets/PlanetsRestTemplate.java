@@ -101,54 +101,54 @@ public class PlanetsRestTemplate extends RestTemplate {
 	}
 
 	public String scoresByGameid(String gameid) {
-		return String.format("http://api.planets.nu/game/loadscores?gameid=%s",gameid);
+		return String.format("https://api.planets.nu/game/loadscores?gameid=%s",gameid);
 	}
 
 	public String eventsByGameid(String gameid) {
-		return String.format("http://api.planets.nu/game/loadevents?gameid=%s",gameid);
+		return String.format("https://api.planets.nu/game/loadevents?gameid=%s",gameid);
 	}
 
 	public String loadCompleteGame(String gameid) {
-		return String.format("http://api.planets.nu/game/loadall?gameid=%s",gameid);
+		return String.format("https://api.planets.nu/game/loadall?gameid=%s",gameid);
 	}
 
 	public String loadTurn(String gameid, int turn, int slot) {
-		return String.format("http://api.planets.nu/game/loadturn?gameid=%s&turn=%d&playerid=%d", gameid, turn, slot);
+		return String.format("https://api.planets.nu/game/loadturn?gameid=%s&turn=%d&playerid=%d", gameid, turn, slot);
 	}
 
 	public String loadGameInfo(String gameid) {
-		return String.format("http://api.planets.nu/game/loadinfo?gameid=%s",gameid);
+		return String.format("https://api.planets.nu/game/loadinfo?gameid=%s",gameid);
 	}
 
 	public String loadGame(String gameid) {
-		return String.format("http://api.planets.nu/game/details?id=%s",gameid);
+		return String.format("https://api.planets.nu/game/details?id=%s",gameid);
 	}
 
 	public String activeGamesByUsername(String username) {
-		return String.format("http://api.planets.nu/games/list?username=%s",username);
+		return String.format("https://api.planets.nu/games/list?username=%s",username);
 	}
 
 	public String accountHistoryByAccountId(String accountid) {
-		return String.format("http://api.planets.nu/account/history?accountid=%s",accountid);
+		return String.format("https://api.planets.nu/account/history?accountid=%s",accountid);
 	}
 
 	public String officerByUsername(String username) {
-		return String.format("http://api.planets.nu/account/loadofficer?officerid=%s",username);
+		return String.format("https://api.planets.nu/account/loadofficer?officerid=%s",username);
 	}
 
 	public String loadAccount(String username) {
-		return String.format("http://api.planets.nu/account/load?username=%s",username);
+		return String.format("https://api.planets.nu/account/load?username=%s",username);
 	}
 
 	public String profileByUsername(String username) {
-		return String.format("http://api.planets.nu/account/loadprofile?username=%s",username);
+		return String.format("https://api.planets.nu/account/loadprofile?username=%s",username);
 	}
 	
 	public String leaderboard() {
-		return "http://api.planets.nu/account/leaderboard";
+		return "https://api.planets.nu/account/leaderboard";
 	}
 
 	public String finishedGamesByUsername(String username) {
-		return String.format("http://api.planets.nu/games/list?status=3,4&username=%s",username);
+		return String.format("https://api.planets.nu/games/list?status=3,4&username=%s",username);
 	}
 }
