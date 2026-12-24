@@ -24,6 +24,16 @@ class GameAnalysisServiceTests {
 	}
 
 	@Test
+	void testFindPlayer(@TempDir Path dir) throws Exception {
+		Files.writeString(dir.resolve("player-rend_draget.json"), "{\"username\":\"Rend Draget\"}");
+		Files.writeString(dir.resolve("player-spin-deep.json"), "{\"username\":\"spin\"}");
+		GameAnalysisService service = new GameAnalysisService(dir.toString(), "python");
+		assertEquals("Rend Draget", service.findPlayer("rend draget").orElseThrow().username());
+		assertEquals(true, service.findPlayer("spin").isEmpty());
+		assertEquals(true, service.findPlayer(null).isEmpty());
+	}
+
+	@Test
 	void testTwoPlayersOnOneSlot(@TempDir Path dir) throws Exception {
 		Files.writeString(dir.resolve("game42-slot6.json"), "{\"gameId\":42,\"slot\":6,\"username\":\"spin\"}");
 		Files.writeString(dir.resolve("game42-slot6-18834.json"), "{\"gameId\":42,\"slot\":6,\"username\":\"Rend Draget\"}");
