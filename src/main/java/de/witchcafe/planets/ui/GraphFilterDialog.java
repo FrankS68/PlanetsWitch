@@ -8,6 +8,7 @@ import java.util.function.Consumer;
 import com.vaadin.flow.component.HasSize;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.html.Span;
@@ -50,17 +51,21 @@ public class GraphFilterDialog extends Dialog {
 	private final Span customHint = new Span("Von Hand geändert – folgt nicht mehr dem Baum");
 	private final Button deleteButton = new Button("Löschen");
 	private final TextField searchName = new TextField();
+	private final Checkbox publicSearch = new Checkbox("Öffentlich");
+	private final Span searchHint = new Span();
 	private final Button saveSearch = new Button("Speichern", e -> saveSearch());
 	private final Button deleteSearch = new Button("Suche löschen", e -> deleteSearch());
 	private final SavedSearchService savedSearchService;
+	private final SavedSearchService.User user;
 	private final Runnable savedSearchesChanged;
 	private boolean custom;
 
 	public GraphFilterDialog(GraphFilter filter, Consumer<String> applyCypher,
-			SavedSearchService savedSearchService, Runnable savedSearchesChanged) {
+			SavedSearchService savedSearchService, SavedSearchService.User user, Runnable savedSearchesChanged) {
 		this.filter = filter;
 		this.applyCypher = applyCypher;
 		this.savedSearchService = savedSearchService;
+		this.user = user;
 		this.savedSearchesChanged = savedSearchesChanged;
 		setHeaderTitle("Filter");
 		setWidth("1100px");
@@ -103,7 +108,10 @@ public class GraphFilterDialog extends Dialog {
 		deleteSearch.addThemeVariants(ButtonVariant.LUMO_ERROR, ButtonVariant.LUMO_TERTIARY);
 		updateSearchButtons();
 		searchName.addValueChangeListener(e -> updateSearchButtons());
-		HorizontalLayout saveRow = new HorizontalLayout(searchName, saveSearch, deleteSearch);
+		publicSearch.setTooltipText("Öffentliche Suchen sehen alle Benutzer, die übrigen nur du");
+		publicSearch.addValueChangeListener(e -> updateSearchButtons());
+		searchHint.getStyle().set("color", "var(--lumo-secondary-text-color)");
+		HorizontalLayout saveRow = new HorizontalLayout(searchName, publicSearch, saveSearch, deleteSearch, searchHint);
 		saveRow.setAlignItems(FlexComponent.Alignment.BASELINE);
 
 		VerticalLayout content = new VerticalLayout(saveRow, top, cypherArea, customHint);
@@ -129,32 +137,42 @@ public class GraphFilterDialog extends Dialog {
 		updateCypher();
 	}
 
-	/** the name the current filter is saved under (the loaded saved search) */
-	public void setSearchName(String name) {
+	/** the name and visibility the current filter is saved under (the loaded saved search) */
+	public void setSearch(String name, boolean isPublic) {
 		searchName.setValue(name == null ? "" : name);
+		publicSearch.setValue(isPublic);
 	}
 
 	private void saveSearch() {
 		String name = searchName.getValue().trim();
-		savedSearchService.save(name, filter.toJson(), custom ? cypherArea.getValue() : null);
-		Notification.show("Suche „" + name + "“ gespeichert");
+		boolean isPublic = publicSearch.getValue();
+		if (!savedSearchService.canSave(user, name, isPublic)) {
+			// somebody else has published this name meanwhile
+			updateSearchButtons();
+			return;
+		}
+		savedSearchService.save(user, name, isPublic, filter.toJson(), custom ? cypherArea.getValue() : null);
+		Notification.show("Suche „" + name + "“ " + (isPublic ? "öffentlich gespeichert" : "gespeichert"));
 		searchName.setValue(name);
 		updateSearchButtons();
 		savedSearchesChanged.run();
 	}
 
-	/** delete is only possible for a name that is saved */
+	/** delete is only possible for a saved search, public ones of others only admins may change */
 	private void updateSearchButtons() {
 		String name = searchName.getValue().trim();
-		saveSearch.setEnabled(!name.isEmpty());
-		deleteSearch.setEnabled(!name.isEmpty() && savedSearchService.findByName(name) != null);
+		boolean canSave = savedSearchService.canSave(user, name, publicSearch.getValue());
+		saveSearch.setEnabled(!name.isEmpty() && canSave);
+		deleteSearch.setEnabled(savedSearchService.find(user, name, publicSearch.getValue())
+				.filter(search -> SavedSearchService.mayChange(user, search)).isPresent());
+		searchHint.setText(canSave ? "" : "Diese öffentliche Suche gehört jemand anderem");
 	}
 
 	private void deleteSearch() {
 		String name = searchName.getValue().trim();
-		SavedSearch search = savedSearchService.findByName(name);
-		if (search != null) {
-			savedSearchService.delete(search);
+		SavedSearch search = savedSearchService.find(user, name, publicSearch.getValue()).orElse(null);
+		if (search != null && SavedSearchService.mayChange(user, search)) {
+			savedSearchService.delete(user, search);
 			Notification.show("Suche „" + name + "“ gelöscht");
 			searchName.clear();
 			savedSearchesChanged.run();

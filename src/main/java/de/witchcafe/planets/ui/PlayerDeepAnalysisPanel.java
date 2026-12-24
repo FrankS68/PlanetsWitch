@@ -51,17 +51,19 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 	private final GameAnalysisService service;
 	private final DeepQuestionService questionService;
 	private final DossierRequestService requestService;
+	private final boolean admin;
 	private final Consumer<GameAnalysis> openGame;
 	/** ends the waiting for the open request, if there is one */
 	private Runnable waiting;
 
 	/** openGame opens a game analysis (e.g. as another tab), may be null */
 	PlayerDeepAnalysisPanel(String username, GameAnalysisService service, DeepQuestionService questionService,
-			DossierRequestService requestService, Consumer<GameAnalysis> openGame) {
+			DossierRequestService requestService, boolean admin, Consumer<GameAnalysis> openGame) {
 		this.username = username;
 		this.service = service;
 		this.questionService = questionService;
 		this.requestService = requestService;
+		this.admin = admin;
 		this.openGame = openGame;
 		setPadding(false);
 		service.findDeep(username).ifPresentOrElse(this::show, this::showMissing);
@@ -240,10 +242,12 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 		ui.setPollInterval(polls > 0 ? 2000 : -1);
 	}
 
-	/** Aletheia's answers to the active questions, with a link to the questions page */
+	/** Aletheia's answers to the active questions, for admins with a link to the questions page */
 	private VerticalLayout createAnswers(PlayerDeepAnalysis deep) {
-		HorizontalLayout header = new HorizontalLayout(new H4("Antworten auf die Fragen"),
-				new RouterLink("Fragen ansehen und ergänzen", DeepQuestionsView.class));
+		HorizontalLayout header = new HorizontalLayout(new H4("Antworten auf die Fragen"));
+		if (admin) {
+			header.add(new RouterLink("Fragen ansehen und ergänzen", DeepQuestionsView.class));
+		}
 		header.setAlignItems(FlexComponent.Alignment.BASELINE);
 		VerticalLayout layout = new VerticalLayout(header);
 		layout.setPadding(false);

@@ -8,7 +8,8 @@ import org.springframework.data.neo4j.core.schema.Node;
 
 /**
  * A named filter of the graph view: the AND/OR tree as JSON and, when the query was edited
- * by hand, that cypher.
+ * by hand, that cypher. It belongs to the user who saved it and is private unless saved as public.
+ * Searches from before the login (2026-12-24) have no owner; they are public, only admins change them.
  */
 @Node("SavedSearch")
 public class SavedSearch {
@@ -16,6 +17,9 @@ public class SavedSearch {
     @GeneratedValue(generatorClass = GeneratedValue.InternalIdGenerator.class)
     private String id;
 	private String name;
+	/** user id, e.g. planets:hawkeye418 */
+	private String owner;
+	private Boolean shared;
 	private String filterJson;
 	private String cypher;
 	private Instant created;
@@ -23,8 +27,10 @@ public class SavedSearch {
 	public SavedSearch() {
 	}
 
-	public SavedSearch(String name) {
+	public SavedSearch(String name, String owner, boolean shared) {
 		this.name = name;
+		this.owner = owner;
+		this.shared = shared;
 		this.created = Instant.now();
 	}
 
@@ -34,6 +40,19 @@ public class SavedSearch {
 
 	public String getName() {
 		return name;
+	}
+
+	/** null for searches from before the login */
+	public String getOwner() {
+		return owner;
+	}
+
+	public boolean isPublic() {
+		return owner == null || Boolean.TRUE.equals(shared);
+	}
+
+	public void setPublic(boolean isPublic) {
+		this.shared = isPublic;
 	}
 
 	public String getFilterJson() {

@@ -19,7 +19,9 @@ import com.vaadin.flow.component.tabs.Tab;
 import com.vaadin.flow.component.tabs.TabSheet;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import com.vaadin.flow.spring.annotation.UIScope;
+import com.vaadin.flow.spring.security.AuthenticationContext;
 
+import de.witchcafe.auth.AppRoles;
 import de.witchcafe.planets.GameAnalysis;
 import de.witchcafe.planets.DeepQuestionService;
 import de.witchcafe.planets.DossierRequestService;
@@ -48,14 +50,17 @@ public class AnalysisTabs extends TabSheet {
 	private final DossierRequestService requestService;
 	private final GamesService gamesService;
 	private final PlayerMatrixService matrixService;
+	private final AuthenticationContext authenticationContext;
 
 	AnalysisTabs(GameAnalysisService analysisService, DeepQuestionService questionService,
-			DossierRequestService requestService, GamesService gamesService, PlayerMatrixService matrixService) {
+			DossierRequestService requestService, GamesService gamesService, PlayerMatrixService matrixService,
+			AuthenticationContext authenticationContext) {
 		this.analysisService = analysisService;
 		this.questionService = questionService;
 		this.requestService = requestService;
 		this.gamesService = gamesService;
 		this.matrixService = matrixService;
+		this.authenticationContext = authenticationContext;
 		setSizeFull();
 	}
 
@@ -145,7 +150,7 @@ public class AnalysisTabs extends TabSheet {
 		sheet.addSelectedChangeListener(event -> {
 			if (event.getSelectedTab() == deepTab && deep.getChildren().findAny().isEmpty()) {
 				deep.add(new PlayerDeepAnalysisPanel(player.username(), analysisService, questionService, requestService,
-						this::open));
+						authenticationContext.hasRole(AppRoles.ADMIN), this::open));
 			}
 			else if (event.getSelectedTab() == quotesTab) {
 				quotes.refresh();

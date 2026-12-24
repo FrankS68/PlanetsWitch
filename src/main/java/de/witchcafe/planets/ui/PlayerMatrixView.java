@@ -11,7 +11,6 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
-import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import jakarta.annotation.security.PermitAll;
@@ -20,13 +19,12 @@ import de.witchcafe.planets.PlayerMatrixService;
 
 /**
  * Shows for one game which of its players have played together before; selecting a cell lists the
- * shared games. The game can be given in the address, e.g. /playermatrix?game=689819
+ * shared games. Not in the menu, the matrix is also a tab of the game details. The game can be given in the address, e.g. /playermatrix?game=689819
  * Idea: player-affinity-tool by derblondehans.
  */
 @Route("playermatrix")
 @PageTitle("Spieler-Matrix")
 @PermitAll
-@Menu(order = 0, icon = "vaadin:grid", title = "Spieler-Matrix")
 public class PlayerMatrixView extends VerticalLayout implements BeforeEnterObserver {
 
 	private final TextField gameField = new TextField("Spiel-ID");

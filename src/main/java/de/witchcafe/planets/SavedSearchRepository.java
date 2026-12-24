@@ -8,5 +8,4 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface SavedSearchRepository extends Neo4jRepository<SavedSearch, String> {
     List<SavedSearch> findAllByOrderByCreatedAsc();
-    SavedSearch findByName(String name);
 }
