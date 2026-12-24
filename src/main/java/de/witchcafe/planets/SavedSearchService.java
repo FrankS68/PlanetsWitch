@@ -70,15 +70,20 @@ public class SavedSearchService {
 
 	/**
 	 * Saves under this name. A search with the same name and visibility is overwritten (and keeps its
-	 * position and owner). An own search with the same name but the other visibility changes that.
+	 * position and owner). An own search with the same name but the other visibility changes that;
+	 * so does a public one without owner when an admin saves it as private, the admin then owns it.
+	 * A public search of another user stays as it is, saving it as private creates an own copy.
 	 */
 	public SavedSearch save(User user, String name, boolean isPublic, String filterJson, String cypher) {
 		if (!canSave(user, name, isPublic)) {
 			throw new IllegalStateException("The public search belongs to another user");
 		}
 		SavedSearch search = find(user, name, isPublic)
-				.or(() -> find(user, name, !isPublic).filter(other -> isOwner(user, other)))
+				.or(() -> find(user, name, !isPublic).filter(other -> isOwner(user, other) || (user.admin() && other.getOwner() == null)))
 				.orElseGet(() -> new SavedSearch(name, user.id(), isPublic));
+		if (!isPublic) {
+			search.setOwner(user.id());
+		}
 		search.setPublic(isPublic);
 		search.setFilterJson(filterJson);
 		search.setCypher(cypher);

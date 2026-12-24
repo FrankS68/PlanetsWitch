@@ -152,7 +152,13 @@ public class GraphFilterDialog extends Dialog {
 			return;
 		}
 		savedSearchService.save(user, name, isPublic, filter.toJson(), custom ? cypherArea.getValue() : null);
-		Notification.show("Suche „" + name + "“ " + (isPublic ? "öffentlich gespeichert" : "gespeichert"));
+		if (!isPublic && savedSearchService.find(user, name, true).isPresent()) {
+			Notification.show("Suche „" + name + "“ privat gespeichert. Die öffentliche Suche mit diesem Namen gibt es weiterhin.",
+					8000, Notification.Position.BOTTOM_START);
+		}
+		else {
+			Notification.show("Suche „" + name + "“ " + (isPublic ? "öffentlich" : "privat") + " gespeichert");
+		}
 		searchName.setValue(name);
 		updateSearchButtons();
 		savedSearchesChanged.run();

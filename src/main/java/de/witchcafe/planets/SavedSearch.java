@@ -47,6 +47,10 @@ public class SavedSearch {
 		return owner;
 	}
 
+	public void setOwner(String owner) {
+		this.owner = owner;
+	}
+
 	public boolean isPublic() {
 		return owner == null || Boolean.TRUE.equals(shared);
 	}
