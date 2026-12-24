@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -56,6 +57,11 @@ public class GamesService {
         this.playerRepository = playerRepository;
         this.officerRepository = officerRepository;
         this.snapshotRepository = snapshotRepository;
+        // without timeouts a hanging request would block the background loads of the graph view
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(10_000);
+        factory.setReadTimeout(30_000);
+        this.pTemplate.setRequestFactory(factory);
         this.apTemplate = new AuthenticatedPlanetsRestTemplate(planetsUsername, planetsPassword);
     }
 
@@ -100,7 +106,7 @@ public class GamesService {
 		return player;
     }
 
-	private Game saveOrUpdate(Game game) {
+	Game saveOrUpdate(Game game) {
 		Game storedGame = gamesRepository.findByGameId(game.getGameId());
 		if (storedGame == null) {
 			System.out.println(String.format("looking up gameid [%s]. returned game list is null.",game.getGameId()));

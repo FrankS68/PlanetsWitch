@@ -306,6 +306,28 @@ public class GraphFilter {
 	}
 
 	/**
+	 * The values of all conditions, anywhere in the tree, that name players by this property
+	 * ("name" or "accountid") exactly.
+	 */
+	public List<String> namedPlayers(String property) {
+		List<String> result = new ArrayList<>();
+		collectPlayers(root, property, result);
+		return result.stream().distinct().toList();
+	}
+
+	private static void collectPlayers(Group group, String property, List<String> result) {
+		for (Node child : group.children) {
+			if (child instanceof Group childGroup) {
+				collectPlayers(childGroup, property, result);
+			} else if (child instanceof Condition condition && "Player".equals(condition.label)
+					&& property.equals(condition.property)
+					&& (condition.operator == Operator.EQUALS || condition.operator == Operator.IN)) {
+				condition.values().stream().filter(value -> !value.isBlank()).forEach(result::add);
+			}
+		}
+	}
+
+	/**
 	 * Removes the node with this property value from all alternatives: from an IN list only the value,
 	 * otherwise the whole condition.
 	 *

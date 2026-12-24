@@ -83,6 +83,20 @@ class GraphFilterTests {
 	}
 
 	@Test
+	void testNamedPlayers() {
+		GraphFilter filter = new GraphFilter(new Condition("Player", "name", Operator.EQUALS, "lomize"));
+		Group group = filter.getRoot().add(new Group(Junction.AND));
+		group.add(new Condition("Player", "name", Operator.IN, "moulliez d, lomize")).setTarget(Target.NEIGHBOUR);
+		group.add(new Condition("Player", "accountid", Operator.EQUALS, "42"));
+		group.add(new Condition("Player", "name", Operator.NOT_EQUALS, "strixy"));
+		group.add(new Condition("Player", "name", Operator.EQUALS, ""));
+		group.add(new Condition("Game", "name", Operator.EQUALS, "a game"));
+
+		assertEquals(java.util.List.of("lomize", "moulliez d"), filter.namedPlayers("name"));
+		assertEquals(java.util.List.of("42"), filter.namedPlayers("accountid"));
+	}
+
+	@Test
 	void testJsonRoundTrip() {
 		GraphFilter filter = new GraphFilter(new Condition("Game", "gameId", Operator.EQUALS, "664877"));
 		Group group = filter.getRoot().add(new Group(Junction.AND));

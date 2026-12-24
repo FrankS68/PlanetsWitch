@@ -34,6 +34,7 @@ import com.vaadin.flow.spring.annotation.UIScope;
 
 import de.witchcafe.base.ui.component.ViewToolbar;
 import de.witchcafe.planets.GameAnalysisService;
+import de.witchcafe.planets.RecentGamesService;
 import de.witchcafe.planets.SavedSearch;
 import de.witchcafe.planets.SavedSearchService;
 import de.witchcafe.planets.ui.GraphFilter.Condition;
@@ -82,6 +83,7 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
 	private final AnalysisTabs analysisTabs;
 	private final GameAnalysisService analysisService;
 
+	private final RecentGamesService recentGamesService;
 	private final SavedSearchService savedSearchService;
 	private final Neo4jClient neo4jClient;
 	private final String neo4jUri;
@@ -93,6 +95,7 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
     		Neo4jClient neo4jClient,
     		AnalysisTabs analysisTabs,
     		GameAnalysisService analysisService,
+    		RecentGamesService recentGamesService,
     		// the browser connects itself, so in docker it needs the host's address, not the service name
     		@Value("${planetswitch.graph.neo4j-uri:${spring.neo4j.uri}}") String neo4jUri,
     		@Value("${spring.neo4j.authentication.username}") String neo4jUser,
@@ -101,6 +104,7 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
         this.neo4jClient = neo4jClient;
         this.analysisTabs = analysisTabs;
         this.analysisService = analysisService;
+        this.recentGamesService = recentGamesService;
         this.neo4jUri = neo4jUri;
         this.neo4jUser = neo4jUser;
         this.neo4jPassword = neo4jPassword;
@@ -173,6 +177,64 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
     private void renderCypher(String cypher) {
         pushFilterEntries();
         UI.getCurrent().getPage().executeJs("window.updateWithCypher($0);", cypher);
+        loadNamedPlayers();
+    }
+
+    /**
+     * Loads the games of the last six months of all players named in the conditions from planets.nu.
+     * The graph shows the stored data meanwhile, new games are added to it afterwards. The filter
+     * still decides what is shown, e.g. a condition on the games or a later "Spiele seit" date.
+     */
+    private void loadNamedPlayers() {
+        if (isCustomCypher()) {
+            return;
+        }
+        List<String> names = filter.namedPlayers("name");
+        List<String> accountIds = filter.namedPlayers("accountid");
+        if (names.isEmpty() && accountIds.isEmpty()) {
+            return;
+        }
+        UI ui = UI.getCurrent();
+        PlayerDeepAnalysisPanel.poll(ui, 1);
+        new Thread(() -> {
+            RecentGamesService.Result result = null;
+            try {
+                result = recentGamesService.load(names, accountIds, LocalDate.now().minusMonths(DEFAULT_MONTHS));
+            }
+            finally {
+                RecentGamesService.Result loaded = result;
+                ui.access(() -> {
+                    PlayerDeepAnalysisPanel.poll(ui, -1);
+                    if (loaded != null) {
+                        showLoadedGames(loaded);
+                    }
+                });
+            }
+        }, "graph-recent-games").start();
+    }
+
+    private void showLoadedGames(RecentGamesService.Result result) {
+        if (result.newGames() > 0) {
+            // the filter may have changed meanwhile: only what it matches now is added
+            if (!isCustomCypher()) {
+                UI.getCurrent().getPage().executeJs(
+                        "window.visualisation.getVisualisation().updateWithCypher($0);", filter.toCypher());
+            }
+            Notification.show(result.newGames() == 1 ? "1 neues Spiel der genannten Spieler geladen."
+                    : result.newGames() + " neue Spiele der genannten Spieler geladen.");
+        }
+        if (!result.unknown().isEmpty()) {
+            Notification.show("Spieler nicht gefunden (Groß-/Kleinschreibung beachten): " + String.join(", ", result.unknown()),
+                    8000, Notification.Position.BOTTOM_START);
+        }
+        if (!result.failed().isEmpty()) {
+            Notification.show("Spiele konnten nicht geladen werden: " + String.join(", ", result.failed()),
+                    8000, Notification.Position.BOTTOM_START);
+        }
+    }
+
+    private boolean isCustomCypher() {
+        return filterDialog != null && filterDialog.isCustom();
     }
 
     private void renderFilter() {
@@ -202,7 +264,7 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
     /** reloads the graph with the new date; a hand edited query is left alone */
     private void changeGamesSince(LocalDate since) {
         filter.setGamesSince(since);
-        if (filterDialog != null && filterDialog.isCustom()) {
+        if (isCustomCypher()) {
             Notification.show("Die handgeschriebene Abfrage kennt keinen Zeitraum, der Graph bleibt unverändert.");
             return;
         }
@@ -340,6 +402,8 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
         getElement().executeJs(createSetup());
         getElement().executeJs("drawembedded()");
         getElement().executeJs("setupContextMenu()");
+        // opened with ?player=
+        loadNamedPlayers();
     }
     
 	private String createVizScriptEmbedded() {
