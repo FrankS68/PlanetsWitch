@@ -1,10 +1,10 @@
 # planetswitch with its own Neo4j, e.g. on the Raspberry Pi "spiekeroog".
 #
-#   cp .env.example .env              # set NEO4J_PASSWORD and PUBLIC_HOST
+#   cp .env.example .env              # set NEO4J_PASSWORD
 #   cp planets-credentials.properties.example planets-credentials.properties   # planets.nu login
 #   docker compose up -d --build
 #
-# App: http://<PUBLIC_HOST>:${APP_PORT}   Neo4j browser: http://<PUBLIC_HOST>:${NEO4J_HTTP_PORT}
+# App: http://<host>:${APP_PORT}   Neo4j browser: http://localhost:${NEO4J_HTTP_PORT}, only on the host itself
 
 services:
   neo4j:
@@ -15,10 +15,9 @@ services:
       NEO4J_server_memory_heap_max__size: 1G
       NEO4J_server_memory_pagecache_size: 1G
     ports:
-      # published because the graph view (neovis) connects from the browser,
-      # and Aletheia reads it via HTTP
-      - "${NEO4J_HTTP_PORT:-7474}:7474"
-      - "${NEO4J_BOLT_PORT:-7687}:7687"
+      # only for this machine (Aletheia's tools, ssh tunnel); the app reaches it in the docker network
+      - "${NEO4J_BIND:-127.0.0.1}:${NEO4J_HTTP_PORT:-7474}:7474"
+      - "${NEO4J_BIND:-127.0.0.1}:${NEO4J_BOLT_PORT:-7687}:7687"
     volumes:
       - neo4j-data:/data
       - ./backup:/backups
@@ -45,7 +44,6 @@ services:
       JAVA_TOOL_OPTIONS: -Xmx1g
       SPRING_NEO4J_URI: bolt://neo4j:7687
       SPRING_NEO4J_AUTHENTICATION_PASSWORD: ${NEO4J_PASSWORD}
-      PLANETSWITCH_GRAPH_NEO4J_URI: bolt://${PUBLIC_HOST:?set PUBLIC_HOST in .env}:${NEO4J_BOLT_PORT:-7687}
       # for tools/*.py run inside the container (docker compose exec app python3 -I tools/...)
       NEO4J_HTTP: http://neo4j:7474
       NEO4J_PASSWORD: ${NEO4J_PASSWORD}

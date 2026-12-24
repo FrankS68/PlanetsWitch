@@ -9,13 +9,14 @@ Details und Historie: Memory `spiekeroog-server`. Stand dieser Datei: 2026-11-16
 
 - Verzeichnis `~/planetswitch` (git-Checkout, Remote `PlanetsWitch`, Branch `main`).
 - `docker compose` mit der `docker-compose.yml` aus dem Repo; Container `planetswitch-app-1`
-  (App, Port 8081) und `planetswitch-neo4j-1` (Neo4j, HTTP 7475, Bolt 7688).
+  (App, Port 8081) und `planetswitch-neo4j-1` (Neo4j, HTTP 7475, Bolt 7688, nur auf dem Pi selbst erreichbar, siehe ADR 0007).
 - `.env` neben der Compose-Datei enthält Passwort und Ports – Inhalt nie ausgeben.
 - Die Neo4j auf Spiekeroog ist die Master-Datenbank; lokales `data/` ist veraltet.
 - Image wird auf dem Pi gebaut (~5 min): `docker compose up -d --build`.
 - Der Build braucht `.github_token` neben der Compose-Datei (GitHub-Token, `read:packages`).
 - Anmeldung mit planets.nu-Konto (ADR 0006): `FIRST_ADMIN_USER` in `.env`,
   weitere Benutzer schaltet der Admin auf der Seite „Benutzer“ frei;
+  Client-ID und Secret von Discord trägt er auf der Seite „Anmeldung“ ein;
   Adresse für Menschen `https://spiekeroog.fritz.box:8443` über Caddy (`deploy/planetswitch.caddy`);
   `/api/…` nur mit `API_TOKEN`, dasselbe Token steht als `PLANETSWITCH_API_TOKEN` in `~/.config/agenten/aletheia.env`.
 - Code aktualisieren: `git fetch && git merge --ff-only PlanetsWitch/main`.

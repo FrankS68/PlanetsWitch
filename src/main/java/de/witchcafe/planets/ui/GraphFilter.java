@@ -433,7 +433,8 @@ public class GraphFilter {
 	}
 
 	static String identifier(String name) {
-		return name.matches("[A-Za-z_][A-Za-z0-9_]*") ? name : "`" + name.replace("`", "``") + "`";
+		// no backslash: Cypher could read its unicode escape as the closing backtick
+		return name.matches("[A-Za-z_][A-Za-z0-9_]*") ? name : "`" + name.replace("\\", "").replace("`", "``") + "`";
 	}
 
 	private static boolean isBlank(String s) {

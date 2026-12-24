@@ -5,8 +5,11 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 
-import org.springframework.beans.factory.annotation.Value;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.neo4j.core.Neo4jClient;
 
 import com.google.gson.Gson;
@@ -36,6 +39,11 @@ import jakarta.annotation.security.PermitAll;
 
 import de.witchcafe.base.ui.component.ViewToolbar;
 import de.witchcafe.planets.GameAnalysisService;
+import de.witchcafe.planets.GameArchiveService;
+import de.witchcafe.planets.GamesService;
+import de.witchcafe.planets.GraphDataService;
+import de.witchcafe.planets.GraphDataService.GraphData;
+import de.witchcafe.planets.GraphDataService.GraphQueryException;
 import de.witchcafe.planets.RecentGamesService;
 import com.vaadin.flow.spring.security.AuthenticationContext;
 import de.witchcafe.auth.AppRoles;
@@ -74,6 +82,8 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
 			UNWIND tops + shared AS r
 			RETURN startNode(r) AS n, r, endNode(r) AS m""";
 
+	private static final Logger log = LoggerFactory.getLogger(GraphView.class);
+
 	/** default of the "Spiele seit" date: games created in the last six months */
 	static final int DEFAULT_MONTHS = 6;
 
@@ -93,9 +103,9 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
 	private final SavedSearchService savedSearchService;
 	private final SavedSearchService.User user;
 	private final Neo4jClient neo4jClient;
-	private final String neo4jUri;
-	private final String neo4jUser;
-	private final String neo4jPassword;
+	private final GraphDataService graphDataService;
+	private final GamesService gamesService;
+	private final GameArchiveService gameArchiveService;
 
     public GraphView(
     		SavedSearchService savedSearchService,
@@ -105,10 +115,9 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
     		RecentGamesService recentGamesService,
     		CurrentUser currentUser,
     		AuthenticationContext authenticationContext,
-    		// the browser connects itself, so in docker it needs the host's address, not the service name
-    		@Value("${planetswitch.graph.neo4j-uri:${spring.neo4j.uri}}") String neo4jUri,
-    		@Value("${spring.neo4j.authentication.username}") String neo4jUser,
-    		@Value("${spring.neo4j.authentication.password:}") String neo4jPassword) {
+    		GraphDataService graphDataService,
+    		GamesService gamesService,
+    		GameArchiveService gameArchiveService) {
         this.savedSearchService = savedSearchService;
         this.user = new SavedSearchService.User(currentUser.require().getUserId().toString(),
         		authenticationContext.hasRole(AppRoles.ADMIN));
@@ -116,9 +125,9 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
         this.analysisTabs = analysisTabs;
         this.analysisService = analysisService;
         this.recentGamesService = recentGamesService;
-        this.neo4jUri = neo4jUri;
-        this.neo4jUser = neo4jUser;
-        this.neo4jPassword = neo4jPassword;
+        this.graphDataService = graphDataService;
+        this.gamesService = gamesService;
+        this.gameArchiveService = gameArchiveService;
         setSizeFull();
         setPadding(false);
 
@@ -198,8 +207,31 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
     /** replaces the shown graph */
     private void renderCypher(String cypher) {
         pushFilterEntries();
-        UI.getCurrent().getPage().executeJs("window.updateWithCypher($0);", cypher);
+        UI.getCurrent().getPage().executeJs("window.showGraph(JSON.parse($0));", loadGraph(cypher));
         loadNamedPlayers();
+    }
+
+    /** adds the result to the shown graph */
+    private void addCypher(String cypher) {
+        UI.getCurrent().getPage().executeJs("window.addToGraph(JSON.parse($0));", loadGraph(cypher));
+    }
+
+    /** the nodes and relationships a query finds, as JSON; an empty graph when Neo4j refuses it */
+    private String loadGraph(String cypher) {
+        try {
+            GraphData data = graphDataService.load(cypher);
+            if (data.truncated()) {
+                Notification.show("Zu viele Treffer: Der Graph zeigt nur einen Teil davon. Bitte den Filter enger fassen.",
+                        8000, Notification.Position.BOTTOM_START);
+            }
+            return data.json();
+        }
+        catch (GraphQueryException e) {
+            log.warn("graph query failed: {}", e.getMessage());
+            Notification.show("Die Abfrage hat nicht geklappt" + (user.admin() ? ": " + e.getMessage() : "."),
+                    8000, Notification.Position.BOTTOM_START);
+            return "{\"nodes\":[],\"relationships\":[]}";
+        }
     }
 
     /**
@@ -239,8 +271,7 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
         if (result.newGames() > 0) {
             // the filter may have changed meanwhile: only what it matches now is added
             if (!isCustomCypher()) {
-                UI.getCurrent().getPage().executeJs(
-                        "window.visualisation.getVisualisation().updateWithCypher($0);", filter.toCypher());
+                addCypher(filter.toCypher());
             }
             Notification.show(result.newGames() == 1 ? "1 neues Spiel der genannten Spieler geladen."
                     : result.newGames() + " neue Spiele der genannten Spieler geladen.");
@@ -319,16 +350,111 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
         return filterDialog;
     }
 
+    /** Called from the context menu of a game: loads its players and adds them. */
+    @ClientCallable
+    public void loadGamePlayers(String gameId) {
+        if (gameId.matches("[0-9]+")) {
+            runInBackground("Spieler laden", () -> gamesService.getGameInfo(gameId),
+                    loaded -> addToFilter("Game", "gameId", gameId));
+        }
+    }
+
+    /** Called from the context menu of a player: loads the running games and adds them. */
+    @ClientCallable
+    public void loadActiveGames(String name, String accountId) {
+        if (isPlayer(name) && isAccountId(accountId)) {
+            runInBackground("Aktive Spiele laden", () -> gamesService.getActiveGamesByUsername(name),
+                    loaded -> addToFilter("Player", "accountid", accountId));
+        }
+    }
+
+    /** Called from the context menu of a player: loads all games (about 12 s for 200) and adds them. */
+    @ClientCallable
+    public void loadHistory(String accountId) {
+        if (isAccountId(accountId)) {
+            runInBackground("History laden", () -> {
+                gamesService.getAccountHistory(accountId.replace(".0", ""));
+                return null;
+            }, loaded -> addToFilter("Player", "accountid", accountId));
+        }
+    }
+
+    /** Called from the context menu of a game; can take minutes and does not change the graph. */
+    @ClientCallable
+    public void downloadArchive(String gameId) {
+        if (gameId.matches("[0-9]+")) {
+            runInBackground("Archiv laden", () -> gameArchiveService.downloadCompleteGame(gameId),
+                    archive -> Notification.show("Archiv von Spiel " + gameId + " geladen."));
+        }
+    }
+
+    /** Called from the context menu of a player */
+    @ClientCallable
+    public void downloadFinishedArchives(String name) {
+        if (isPlayer(name)) {
+            runInBackground("Beendete Spiele archivieren", () -> gameArchiveService.downloadFinishedGames(name),
+                    archives -> Notification.show(archives.size() + " Archive von " + name + " geladen."));
+        }
+    }
+
+    /** Called from the context menu of a player: analyses the last finished games and opens the result. */
+    @ClientCallable
+    public void analysePlayer(String name) {
+        if (isPlayer(name)) {
+            runInBackground("Spieleranalyse", () -> analysisService.runPlayerAnalysis(name),
+                    output -> openPlayerAnalysis(name));
+        }
+    }
+
+    private static boolean isAccountId(String accountId) {
+        return accountId.matches("[0-9]+(\\.0)?");
+    }
+
+    /** the name comes from the browser and goes to planets.nu and the analysis script: only known players */
+    private boolean isPlayer(String name) {
+        return !name.startsWith("-") && neo4jClient.query("MATCH (p:Player {name: $name}) RETURN count(p) > 0")
+                .bind(name).to("name").fetchAs(Boolean.class).one().orElse(false);
+    }
+
+    /** runs the task without blocking the page, then "done" with its result in the UI */
+    private <T> void runInBackground(String title, Callable<T> task, Consumer<T> done) {
+        UI ui = UI.getCurrent();
+        PlayerDeepAnalysisPanel.poll(ui, 1);
+        ui.getPage().executeJs("document.body.style.cursor = 'wait';");
+        new Thread(() -> {
+            T result = null;
+            Exception failure = null;
+            try {
+                result = task.call();
+            }
+            catch (Exception e) {
+                log.warn("{} failed", title, e);
+                failure = e;
+            }
+            T loaded = result;
+            boolean ok = failure == null;
+            ui.access(() -> {
+                PlayerDeepAnalysisPanel.poll(ui, -1);
+                ui.getPage().executeJs("document.body.style.cursor = '';");
+                if (ok) {
+                    done.accept(loaded);
+                }
+                else {
+                    Notification.show(title + " hat nicht geklappt.", 8000, Notification.Position.BOTTOM_START);
+                }
+            });
+        }, "graph-menu").start();
+    }
+
     /**
-     * Called from the context menu after data was loaded: the loaded nodes become an OR branch
+     * After data was loaded from the context menu: the loaded nodes become an OR branch
      * of the filter and are added to the graph without reloading it.
      */
-    @ClientCallable
-    public void addToFilter(String label, String property, String value) {
+    private void addToFilter(String label, String property, String value) {
         Condition condition = filter.addAlternative(new Condition(label, property, Operator.EQUALS, value));
         getFilterDialog().refresh();
         pushFilterEntries();
-        getElement().executeJs("window.visualisation.getVisualisation().updateWithCypher($0);", filter.toCypher(condition));
+        addCypher(filter.toCypher(condition));
         notifyHiddenGames(condition);
     }
 
@@ -380,9 +506,8 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
         }
     }
 
-    /** Called from the context menu after the player analysis was written: opens it as tab on the right. */
-    @ClientCallable
-    public void openPlayerAnalysis(String username) {
+    /** opens the player analysis as tab on the right */
+    private void openPlayerAnalysis(String username) {
         analysisService.findPlayer(username)
         		.ifPresentOrElse(analysisTabs::open,
         				() -> Notification.show("Keine Spieleranalyse von " + username + " gefunden."));
@@ -417,10 +542,10 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
         }
         drawn = true;
         getElement().executeJs(createCSSScript());
-        getElement().executeJs(withNeo4jConfig(createVizScriptEmbedded()));
+        getElement().executeJs(createVizScriptEmbedded());
         pushFilterEntries();
         getElement().executeJs(createSetup());
-        getElement().executeJs("drawembedded()");
+        getElement().executeJs("drawembedded(JSON.parse($0))", loadGraph(currentCypher()));
         getElement().executeJs("setupContextMenu()");
         // opened with ?player=
         loadNamedPlayers();
@@ -435,34 +560,31 @@ class Visualisation {
 	getVisualisation(){
 		return this.visualisation;
 	}
-	
-	updateWithFunction(cypher){
-		this.visualisation.updateWithFunction(cypher);
-	}
 	constructor() {
 		console.log("viasualisation created");
 	}
 }
 
-window.updateWithCypher2 = function(cypher) {
-	window.visualisation.getVisualisation().clearNetwork().then()
-	window.visualisation.getVisualisation().updateWithCypher(cypher);
-	window.visualisation.getVisualisation().render();
+// the nodes and relationships from the server in the form the driver of neovis would deliver them:
+// one record per element, ids as {low, high}
+window.graphRecords = function(data) {
+	const int = (id) => ({ low: id | 0, high: Math.floor(id / 4294967296) });
+	const record = (element) => ({ keys: ['element'], _fields: [element], _fieldLookup: { element: 0 } });
+	return [
+		...data.nodes.map(n => record({ identity: int(n.id), labels: n.labels, properties: n.properties })),
+		...data.relationships.map(r => record({ identity: int(r.id), type: r.type,
+			start: int(r.start), end: int(r.end), properties: r.properties }))
+	];
 }
 
-window.updateWithCypher = function(cypher) {
-    const viz = window.visualisation.getVisualisation();
-    viz.clearNetwork();
+window.addToGraph = function(data) {
+	const records = window.graphRecords(data);
+	window.visualisation.getVisualisation().updateWithFunction(() => records);
+}
 
-    const checkAndLoad = () => {
-        if (viz.nodes.length === 0) {
-            viz.updateWithCypher(cypher);
-        } else {
-            // Falls noch Knoten da sind, warte noch 10ms
-            setTimeout(checkAndLoad, 10);
-        }
-    };
-    checkAndLoad();
+window.showGraph = function(data) {
+	window.visualisation.getVisualisation().clearNetwork();
+	window.addToGraph(data);
 }
 
 // neovis numbers the edges by their count instead of using the relationship id, so a relationship
@@ -528,7 +650,8 @@ window.trackVizView = function(network) {
 	remember();
 }
 
-window.drawembedded = function() {
+window.drawembedded = function(data) {
+	const records = window.graphRecords(data);
 	window.vizCanvas = document.createElement('div');
 	window.vizCanvas.id = 'viz-canvas';
 	window.vizCanvas.style.width = '100%';
@@ -536,15 +659,8 @@ window.drawembedded = function() {
 	document.getElementById('viz').appendChild(window.vizCanvas);
 	var config = {
 		containerId: 'viz-canvas',
-		neo4j: {
-			serverUrl: __NEO4J_URI__,
-			serverUser: __NEO4J_USER__,
-			serverPassword: __NEO4J_PASSWORD__,
-			// not by "bolt+s://": neovis always adds its own defaults for these two options
-			driverConfig: window.location.protocol === "https:"
-				? { encrypted: true, trust: "TRUST_SYSTEM_CA_SIGNED_CERTIFICATES" }
-				: { encrypted: false }
-		},
+		// with this function neovis opens no connection to Neo4j itself
+		dataFunction: () => records,
 		visConfig: {
 			nodes: {
 				shape: 'square'
@@ -555,7 +671,6 @@ window.drawembedded = function() {
 				}
 			},
 		},
-		initialCypher: __INITIAL_CYPHER__,
 		labels: {
 			Game: {
 				label: 'name',
@@ -635,6 +750,7 @@ window.drawembedded = function() {
 	debugger;
 	window.visualisation.setVisualisation(new NeoVis.default(config));
 	const viz = window.visualisation.getVisualisation();
+	viz.registerOnEvent('error', event => console.error('graph not drawn', event.error));
 	viz.registerOnEvent('completed', () => {
 		hideDuplicateEdges(viz);
 		window.trackVizView(viz.network);
@@ -644,12 +760,6 @@ window.drawembedded = function() {
 
 }
 """;
-	}
-
-	private String createInitialCypher() {
-		return """
-		    initialCypher: "MATCH path=(:Player)-[:playedIn]->(:Game) RETURN path"
-		    """;
 	}
 
 	private String createSetup() {
@@ -717,16 +827,6 @@ window.setupContextMenu = function() {
     document.getElementById('viz').oncontextmenu = (e) => e.preventDefault();
 }
 
-// loads the data into neo4j, then the view adds the node as OR branch to the filter and to the graph
-// loading a history can take some seconds (about 12 s for 200 games), so show the wait cursor
-window.loadAndAdd = function(url, label, property, value) {
-	document.body.style.cursor = 'wait';
-	fetch(url).then(res => res.text()).then(text => {
-		console.log(text);
-		return window.graphView.$server.addToFilter(label, property, value);
-	}).finally(() => document.body.style.cursor = '');
-}
-
 // the filter entry (label, property, values) that brings this node into the graph, if any
 window.findFilterEntry = function(node) {
 	const labels = node.raw.labels;
@@ -736,118 +836,31 @@ window.findFilterEntry = function(node) {
 }
 
 window.handleMenuAction = function(type) {
-	var reset = false;
 	if (!selectedNodeData) return;
 	const p = selectedNodeData.raw.properties;
 
 	if (type === 'removeFilter'){
 		const entry = findFilterEntry(selectedNodeData);
 		if (entry) window.graphView.$server.removeFromFilter(entry.label, entry.property, String(p[entry.property]));
-		reset = true;
 	}
 
-	if (type === 'players'){
-		loadAndAdd(`/api/gameinfos/${p.gameId}`, 'Game', 'gameId', p.gameId);
-		reset = true;
-	}
+	if (type === 'players') window.graphView.$server.loadGamePlayers(String(p.gameId));
 	if (type === 'scores') window.graphView.$server.openScores(String(p.gameId));
 	if (type === 'details') window.graphView.$server.openGameDetails(String(p.gameId), p.name || '');
-	if (type === 'active'){
-		loadAndAdd(`/api/active/${p.name}`, 'Player', 'accountid', p.accountid);
-		reset = true;
-	}
-	if (type === 'history'){
-		loadAndAdd(`/api/history/${p.accountid}`, 'Player', 'accountid', p.accountid);
-		reset = true;
-	}
-	// archive downloads can take minutes and don't change the graph, so only report the result
-	if (type === 'archive'){
-		fetch(`/api/archive/${p.gameId}`).then(res => res.text()).then(alert);
-	}
-	if (type === 'archiveFinished'){
-		fetch(`/api/archive/finished/${p.name}`).then(res => res.text()).then(alert);
-	}
-	// the analysis of the last finished games takes some seconds, then it opens as tab on the right
-	if (type === 'playerAnalysis'){
-		document.body.style.cursor = 'wait';
-		fetch(`/api/playeranalysis/${encodeURIComponent(p.name)}`).then(res => {
-			document.body.style.cursor = '';
-			if (res.ok) window.graphView.$server.openPlayerAnalysis(p.name);
-			else res.text().then(text => alert('Spieleranalyse fehlgeschlagen: ' + text));
-		});
-	}
-	if (['archive', 'archiveFinished', 'playerAnalysis', 'scores', 'details'].includes(type)){
-		document.getElementById('player-context-menu').style.display = 'none';
-		document.getElementById('game-context-menu').style.display = 'none';
-	}
+	if (type === 'active') window.graphView.$server.loadActiveGames(String(p.name), String(p.accountid));
+	if (type === 'history') window.graphView.$server.loadHistory(String(p.accountid));
+	if (type === 'archive') window.graphView.$server.downloadArchive(String(p.gameId));
+	if (type === 'archiveFinished') window.graphView.$server.downloadFinishedArchives(String(p.name));
+	if (type === 'playerAnalysis') window.graphView.$server.analysePlayer(String(p.name));
 
-	if (reset){
-		document.getElementById('player-context-menu').style.display = 'none';
-		document.getElementById('game-context-menu').style.display = 'none';
-	}
+	document.getElementById('player-context-menu').style.display = 'none';
+	document.getElementById('game-context-menu').style.display = 'none';
 }
 
 	""";
 	}
 
-	/*
 
-	
-	// 'viz' ist deine Neovis-Instanz
-	viz.registerOnEvent("clickNode", (event) => {
-	    const nodeId = event.node.id; // Die interne ID oder ein Property
-	    
-	    // Neues Query aufbauen: Zeige alles, was mit diesem Knoten verbunden ist
-	    const newQuery = `MATCH (n)-[r]-(m) WHERE id(n) = ${nodeId} RETURN n, r, m`;
-	    
-	    // Den Graphen mit dem neuen Query aktualisieren
-	    viz.renderWithCypher(newQuery);
-	});
-
-	function selectPlayer(playerName) {
-	    const query = `MATCH (p:Player {name: '${playerName}'})-[r]->(m) RETURN p, r, m`;
-	    viz.renderWithCypher(query);
-	}
-	
-	Zusammenfassung für dein Vorhaben:
-		Event: clickNode registrieren.
-
-		Aktion: Das angeklickte Element identifizieren (z. B. node.properties.name).
-
-		Update: viz.renderWithCypher("MATCH ...") ausführen.	 */
-	private String createNeo4JSection() {
-		return """
-		neo4j: {
-		    serverUrl: __NEO4J_URI__,
-		    serverUser: __NEO4J_USER__,
-		    serverPassword: __NEO4J_PASSWORD__,
-            driverConfig: { encrypted: false }
-		},""";
-	}
-
-	/**
-	 * neovis connects from the browser, so the connection data from the spring config
-	 * (spring.neo4j.*, password in planets-credentials.properties) is inserted as JS strings.
-	 */
-	private String withNeo4jConfig(String script) {
-		Gson gson = new Gson();
-		return script
-				.replace("__NEO4J_URI__", neo4jUriScript(gson.toJson(neo4jUri)))
-				.replace("__NEO4J_USER__", gson.toJson(neo4jUser))
-				.replace("__NEO4J_PASSWORD__", gson.toJson(neo4jPassword))
-				.replace("__INITIAL_CYPHER__", gson.toJson(currentCypher()));
-	}
-
-	/**
-	 * JS expression for the address of Neo4j: on a http page the configured one. On a https page the
-	 * browser refuses unencrypted connections, so there the graph uses the address of the page
-	 * itself; the reverse proxy passes these websockets on to Neo4j (see deploy/planetswitch.caddy).
-	 */
-	static String neo4jUriScript(String configuredUri) {
-		return "(window.location.protocol === \"https:\""
-				+ " ? \"bolt://\" + window.location.hostname + \":\" + (window.location.port || \"443\")"
-				+ " : " + configuredUri + ")";
-	}
 
 	private String createLabelSection() {
 		return """

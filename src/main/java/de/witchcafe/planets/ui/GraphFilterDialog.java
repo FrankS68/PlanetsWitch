@@ -33,7 +33,8 @@ import de.witchcafe.planets.ui.GraphFilter.Target;
 
 /**
  * Shows the graph filter as AND/OR tree and the generated cypher. The cypher can be edited by hand,
- * it then no longer follows the tree until it is generated again.
+ * it then no longer follows the tree until it is generated again. Only admins may write cypher; other
+ * users can open saved searches containing it.
  */
 public class GraphFilterDialog extends Dialog {
 
@@ -59,6 +60,8 @@ public class GraphFilterDialog extends Dialog {
 	private final SavedSearchService.User user;
 	private final Runnable savedSearchesChanged;
 	private boolean custom;
+	/** the query of the opened saved search, the only custom one users without admin role can run */
+	private String storedCypher;
 
 	public GraphFilterDialog(GraphFilter filter, Consumer<String> applyCypher,
 			SavedSearchService savedSearchService, SavedSearchService.User user, Runnable savedSearchesChanged) {
@@ -95,11 +98,12 @@ public class GraphFilterDialog extends Dialog {
 		cypherArea.getStyle().set("font-family", "monospace");
 		cypherArea.setValueChangeMode(ValueChangeMode.EAGER);
 		cypherArea.addValueChangeListener(e -> {
-			if (e.isFromClient()) {
+			if (e.isFromClient() && user.admin()) {
 				custom = !e.getValue().equals(filter.toCypher());
 				customHint.setVisible(custom);
 			}
 		});
+		cypherArea.setReadOnly(!user.admin());
 		customHint.getStyle().set("color", "var(--lumo-error-text-color)");
 		customHint.setVisible(false);
 
@@ -119,7 +123,7 @@ public class GraphFilterDialog extends Dialog {
 		add(content);
 
 		Button regenerate = new Button("Aus Baum erzeugen", e -> useTree());
-		Button apply = new Button("Anwenden", e -> applyCypher.accept(cypherArea.getValue()));
+		Button apply = new Button("Anwenden", e -> applyCypher.accept(custom ? customCypher() : filter.toCypher()));
 		apply.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
 		getFooter().add(regenerate, new Button("Schließen", e -> close()), apply);
 
@@ -151,7 +155,7 @@ public class GraphFilterDialog extends Dialog {
 			updateSearchButtons();
 			return;
 		}
-		savedSearchService.save(user, name, isPublic, filter.toJson(), custom ? cypherArea.getValue() : null);
+		savedSearchService.save(user, name, isPublic, filter.toJson(), custom ? customCypher() : null);
 		if (!isPublic && savedSearchService.find(user, name, true).isPresent()) {
 			Notification.show("Suche „" + name + "“ privat gespeichert. Die öffentliche Suche mit diesem Namen gibt es weiterhin.",
 					8000, Notification.Position.BOTTOM_START);
@@ -185,12 +189,12 @@ public class GraphFilterDialog extends Dialog {
 		}
 	}
 
-	/** Makes the tree the source of the query again, e.g. after the filter was changed from the graph. */
 	/** true while a hand edited query is shown instead of the one built from the tree */
 	public boolean isCustom() {
 		return custom;
 	}
 
+	/** Makes the tree the source of the query again, e.g. after the filter was changed from the graph. */
 	public void useTree() {
 		custom = false;
 		refresh();
@@ -199,8 +203,14 @@ public class GraphFilterDialog extends Dialog {
 	/** Shows a query that was not built from the tree. */
 	public void setCustomCypher(String cypher) {
 		custom = true;
+		storedCypher = cypher;
 		cypherArea.setValue(cypher);
 		customHint.setVisible(true);
+	}
+
+	/** never the text field for users without admin role: the browser could send any text for it */
+	private String customCypher() {
+		return user.admin() ? cypherArea.getValue() : storedCypher;
 	}
 
 	private void updateCypher() {
