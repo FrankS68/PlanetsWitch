@@ -159,6 +159,11 @@ public class GameAnalysisService {
 				.sorted(Comparator.comparingLong(GameAnalysis::gameId).reversed().thenComparingInt(GameAnalysis::slot)).toList();
 	}
 
+	/** the analysis of one player (upper and lower case do not matter), empty if there is none yet */
+	public Optional<PlayerAnalysis> findPlayer(String username) {
+		return findAllPlayers().stream().filter(analysis -> isSame(username, analysis.username())).findFirst();
+	}
+
 	/** all player analyses (tools/player_analysis.py), sorted by username */
 	public List<PlayerAnalysis> findAllPlayers() {
 		List<PlayerAnalysis> analyses = new ArrayList<>();

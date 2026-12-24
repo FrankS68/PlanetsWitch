@@ -62,14 +62,17 @@ public class TopOfficerChartView extends VerticalLayout {
 
 	private final OfficerSnapshotRepository snapshotRepository;
 	private final OfficerRepository officerRepository;
+	private final AnalysisTabs analysisTabs;
 	private final Grid<Officer> officerGrid = new Grid<>();
 	private final Select<Integer> raceSelect = new Select<>();
 	private final Select<String> metricSelect = new Select<>();
 	private final VerticalLayout chartArea = new VerticalLayout();
 
-	TopOfficerChartView(OfficerSnapshotRepository snapshotRepository, OfficerRepository officerRepository) {
+	TopOfficerChartView(OfficerSnapshotRepository snapshotRepository, OfficerRepository officerRepository,
+			AnalysisTabs analysisTabs) {
 		this.snapshotRepository = snapshotRepository;
 		this.officerRepository = officerRepository;
+		this.analysisTabs = analysisTabs;
 		createOfficerGrid();
 
 		raceSelect.setLabel("Rasse");
@@ -107,6 +110,9 @@ public class TopOfficerChartView extends VerticalLayout {
 			games.addThemeVariants(ButtonVariant.LUMO_SMALL);
 			return new HorizontalLayout(graph, games);
 		}).setHeader("Anzeigen").setAutoWidth(true);
+		// stays visible when an open analysis tab makes the grid narrow
+		officerGrid.addComponentColumn(officer -> analysisTabs.createPlayerButton(officer.getUsername()))
+				.setHeader("Spieleranalyse").setAutoWidth(true).setFlexGrow(0).setFrozenToEnd(true);
 		officerGrid.setAllRowsVisible(true);
 	}
 
