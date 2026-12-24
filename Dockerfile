@@ -13,7 +13,7 @@ RUN --mount=type=cache,target=/root/.m2 \
     --mount=type=secret,id=github_token,required=true \
     printf '<settings><servers><server><id>github</id><username>token</username><password>%s</password></server></servers></settings>' \
         "$(tr -d '\r\n' < /run/secrets/github_token)" > /tmp/settings.xml \
-    && ./mvnw -s /tmp/settings.xml -B clean package -DskipTests \
+    && sh ./mvnw -s /tmp/settings.xml -B clean package -DskipTests \
     && rm /tmp/settings.xml
 
 FROM eclipse-temurin:21-jre
