@@ -83,9 +83,9 @@ public class PlayerPairsView extends VerticalLayout implements BeforeEnterObserv
 		gameGrid.addItemClickListener(event -> analysisTabs.openGame(event.getItem().gameId(), event.getItem().name()));
 		gameGrid.addColumn(SharedGame::statusname).setHeader("Status").setAutoWidth(true);
 		gameGrid.addColumn(SharedGame::turn).setHeader("Zug").setAutoWidth(true);
-		gameGrid.addColumn(SharedGame::raceA).setHeader("Rasse A").setAutoWidth(true);
+		gameGrid.addColumn(game -> PlayerMatrixPanel.race(game.raceA())).setHeader("Rasse A").setAutoWidth(true);
 		gameGrid.addColumn(SharedGame::finishrankA).setHeader("Platz A").setAutoWidth(true);
-		gameGrid.addColumn(SharedGame::raceB).setHeader("Rasse B").setAutoWidth(true);
+		gameGrid.addColumn(game -> PlayerMatrixPanel.race(game.raceB())).setHeader("Rasse B").setAutoWidth(true);
 		gameGrid.addColumn(SharedGame::finishrankB).setHeader("Platz B").setAutoWidth(true);
 		gameGrid.addThemeVariants(GridVariant.LUMO_COMPACT);
 		gameGrid.setSizeFull();

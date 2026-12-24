@@ -210,8 +210,11 @@ class PlayerMatrixPanel extends VerticalLayout {
 		return player.username() + " – " + race(player.raceid());
 	}
 
-	/** "Robotic Imperium (9)" */
+	/** "Robotic Imperium (9)", empty if the race is not known at all */
 	static String race(String raceid) {
+		if (raceid == null) {
+			return "";
+		}
 		int id = raceid.matches("\\d{1,3}") ? Integer.parseInt(raceid) : 0;
 		return id > 0 && id < TopOfficerChartView.RACES.length ? String.format("%s (%d)", TopOfficerChartView.RACES[id], id)
 				: "unbekannt (" + raceid + ")";
