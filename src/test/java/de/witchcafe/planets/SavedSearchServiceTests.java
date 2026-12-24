@@ -104,6 +104,23 @@ class SavedSearchServiceTests {
 	}
 
 	@Test
+	void adminMakesSearchWithoutOwnerPrivate() {
+		stored.add(new SavedSearch("alt", null, true));
+		service.save(MERLIN, "alt", false, "a", null);
+		assertEquals(1, stored.size());
+		assertEquals("planets:merlin", stored.get(0).getOwner());
+		assertFalse(names(NIMUE).contains("alt"));
+	}
+
+	@Test
+	void normalUserOnlyGetsACopyOfSearchWithoutOwner() {
+		stored.add(new SavedSearch("alt", null, true));
+		service.save(MORGANA, "alt", false, "a", null);
+		assertEquals(2, stored.size());
+		assertEquals(List.of("alt"), names(NIMUE));
+	}
+
+	@Test
 	void firstSearchIsThePublicSearchMe() {
 		assertEquals(List.of("SearchMe"), names(NIMUE));
 	}
