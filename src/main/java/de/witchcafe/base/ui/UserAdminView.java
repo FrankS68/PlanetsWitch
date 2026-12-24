@@ -10,7 +10,7 @@ import de.witchcafe.auth.domain.UserManagementService;
 import de.witchcafe.auth.ui.UserAdminPanel;
 import jakarta.annotation.security.RolesAllowed;
 
-/** Users who have logged in so far: change role, block. */
+/** Users who may log in: admit planets names, change role, block. */
 @Route("admin/benutzer")
 @PageTitle("Benutzer")
 @Menu(order = 90, icon = "vaadin:users", title = "Benutzer")
@@ -19,6 +19,6 @@ public class UserAdminView extends VerticalLayout {
 
 	public UserAdminView(UserManagementService userManagementService) {
 		setSizeFull();
-		add(new UserAdminPanel(userManagementService));
+		add(new UserAdminPanel(userManagementService).withPlanetsAdmission());
 	}
 }

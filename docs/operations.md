@@ -14,7 +14,8 @@ Details und Historie: Memory `spiekeroog-server`. Stand dieser Datei: 2026-11-16
 - Die Neo4j auf Spiekeroog ist die Master-Datenbank; lokales `data/` ist veraltet.
 - Image wird auf dem Pi gebaut (~5 min): `docker compose up -d --build`.
 - Der Build braucht `.github_token` neben der Compose-Datei (GitHub-Token, `read:packages`).
-- Anmeldung mit planets.nu-Konto (ADR 0006): `PLANETS_ALLOWED_USERS` und `FIRST_ADMIN_USER` in `.env`;
+- Anmeldung mit planets.nu-Konto (ADR 0006): `FIRST_ADMIN_USER` in `.env`,
+  weitere Benutzer schaltet der Admin auf der Seite „Benutzer“ frei;
   Adresse für Menschen `https://spiekeroog.fritz.box:8443` über Caddy (`deploy/planetswitch.caddy`);
   `/api/…` nur mit `API_TOKEN`, dasselbe Token steht als `PLANETSWITCH_API_TOKEN` in `~/.config/agenten/aletheia.env`.
 - Code aktualisieren: `git fetch && git merge --ff-only PlanetsWitch/main`.

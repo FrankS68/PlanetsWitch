@@ -12,3 +12,5 @@ planets-credentials.properties
 .github_token
 result.json
 queries.cypher
+# generated frontend bundles: a stale one can miss components of newer views
+src/main/bundles/*.bundle

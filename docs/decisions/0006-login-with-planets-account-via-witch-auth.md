@@ -10,10 +10,12 @@ anmelden. planetswitch nutzt von planets.nu nur die API-Anmeldung mit Name und P
 
 ## Decision
 
-- Die Anmeldung steckt in witch-auth (ab 1.3.0, `de.witchcafe.auth.planets`) und ist dort standardmäßig aus.
+- Die Anmeldung steckt in witch-auth (ab 1.4.0, `de.witchcafe.auth.planets`) und ist dort standardmäßig aus.
 - witch-auth prüft Name und Passwort per POST über https bei planets.nu. Passwort und API-Key werden
   weder gespeichert noch geloggt.
-- Nur Namen aus `witch-auth.planets.allowed-users` kommen hinein; nach fünf Fehlversuchen in zehn
+- Wer hinein darf, legt der Admin in der App fest (Seite „Benutzer“: freischalten, blockieren). Der
+  erste Admin steht in `witch-auth.first-admin-user`, `witch-auth.planets.allowed-users` ist nur eine
+  zusätzliche, meist leere Liste. Nach fünf Fehlversuchen in zehn
   Minuten ist für diese Adresse und diesen Namen Pause.
 - Benutzer liegen in einer H2-Datenbank unter `data/auth/`, die Spieldaten bleiben in Neo4j.
 - planetswitch nutzt dafür `witch-parent` (Spring Boot 4.1, Vaadin 25.3).
