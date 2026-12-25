@@ -41,7 +41,7 @@ import de.witchcafe.planets.PlayerDeepAnalysis.DeepGame;
 /**
  * The tab "Vertiefung" of the player analysis (tools/player_deep_analysis.py): how the player
  * communicates and plays in the last games, and Aletheia's notes. A click on a game opens its game
- * analysis. The messages that mention plans and strategies are in {@link StrategyQuotesPanel}.
+ * analysis. The messages are in {@link DialoguePanel}.
  */
 class PlayerDeepAnalysisPanel extends VerticalLayout {
 

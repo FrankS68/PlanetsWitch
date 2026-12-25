@@ -75,6 +75,17 @@ Zahlen aus allen Zügen des Spielers aus, danach schreibt Claude die Einschätzu
 `postmortem-<spiel>-<slot>-<spieler>.json`, das Ergebnis liegt in
 `data/analysis/postmortem-game<spiel>-slot<slot>.json`. Ohne Spielername gilt der letzte Spieler des Slots.
 
+**Dialoge** (Tab in der Spieleranalyse) zeigen alle Nachrichten eines Spiels aus der Spielanalyse. Die Bewertung von
+Widersprüchen und Auffälligkeiten geht ebenfalls diesen Weg: `tools/dialogue.py` stellt je Mitspieler Kämpfe,
+Planetenwechsel und Diplomatie-Status zusammen, danach prüft Claude die Nachrichten dagegen. Aufträge heißen
+`dialogue-<spiel>-<slot>-<spieler>.json`, das Ergebnis liegt in `data/analysis/dialogue-game<spiel>-slot<slot>.json`.
+Der Lauf schreibt auch die Spielanalyse neu, weil Dateien von vor dem 25.12.2026 die Reihenfolge innerhalb eines Zugs
+nicht kennen.
+
+```bash
+ssh spiekeroog 'cd ~/planetswitch && python3 -I tools/dossier_run.py dialogue <spiel-id> <slot> [spieler]'
+```
+
 **Wer spielte wann?** Ein Slot kann nacheinander mehrere Spieler haben. `tools/occupancy.py` und
 `SlotOccupancy.java` lesen das nach denselben Regeln aus den Ereignissen von `game/loadinfo` (Änderungen immer in
 beiden). Dateien weiterer Spieler desselben Slots enden auf die Account-ID: `game<spiel>-slot<slot>-<account>.json`.
@@ -85,7 +96,7 @@ Spielanalysen von vor dem 24.12.2026 nennen für alle Züge den letzten Spieler;
 ssh spiekeroog 'cd ~/planetswitch && python3 -I tools/dossier_run.py postmortem <spiel-id> <slot> [spieler]'
 ```
 
-Aus der App sind (Dossiers und Post-mortems zusammen) höchstens 5 Läufe pro Tag möglich (`DAILY_LIMIT`). Alle Läufe mit Dauer und Tokens
+Aus der App sind (Dossiers, Post-mortems und Dialoge zusammen) höchstens 5 Läufe pro Tag möglich (`DAILY_LIMIT`). Alle Läufe mit Dauer und Tokens
 stehen in `data/dossier-requests/runs.jsonl`.
 
 ## Logbücher
