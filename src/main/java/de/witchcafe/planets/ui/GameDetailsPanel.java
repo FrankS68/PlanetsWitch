@@ -6,10 +6,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 import org.jsoup.Jsoup;
 import org.jsoup.safety.Safelist;
 
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Html;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
@@ -47,16 +49,23 @@ class GameDetailsPanel extends TabSheet {
 	private final Consumer<GameAnalysis> openAnalysis;
 	/** gets slot and username */
 	private final BiConsumer<Integer, String> openPostmortem;
+	/** button for the player analysis of one player */
+	private final Function<String, Component> playerButton;
+	/** button that creates the player analyses of all these players */
+	private final Function<List<String>, Component> allPlayersButton;
 	private final VerticalLayout details = new VerticalLayout();
 
 	GameDetailsPanel(String gameId, GamesService gamesService, GameAnalysisService analysisService,
 			PlayerMatrixService matrixService, Consumer<GameAnalysis> openAnalysis,
-			BiConsumer<Integer, String> openPostmortem) {
+			BiConsumer<Integer, String> openPostmortem, Function<String, Component> playerButton,
+			Function<List<String>, Component> allPlayersButton) {
 		this.gameId = gameId;
 		this.gamesService = gamesService;
 		this.analysisService = analysisService;
 		this.openAnalysis = openAnalysis;
 		this.openPostmortem = openPostmortem;
+		this.playerButton = playerButton;
+		this.allPlayersButton = allPlayersButton;
 		setWidthFull();
 		details.setPadding(false);
 		add("Details", details);
@@ -122,7 +131,12 @@ class GameDetailsPanel extends TabSheet {
 		// the text comes from the creator of the game
 		details.add(new Html("<div>" + Jsoup.clean(text(game, "description"), Safelist.basic()) + "</div>"));
 
-		details.add(new H4("Spieler"), createPlayers(players, "Finished".equals(text(game, "statusname"))));
+		details.add(new H4("Spieler"));
+		List<String> usernames = usernames(players);
+		if (!usernames.isEmpty()) {
+			details.add(allPlayersButton.apply(usernames));
+		}
+		details.add(createPlayers(players, "Finished".equals(text(game, "statusname"))));
 
 		Grid<String> values = new Grid<>();
 		values.addColumn(key -> key).setHeader("Angabe").setAutoWidth(true).setFlexGrow(0);
@@ -184,12 +198,20 @@ class GameDetailsPanel extends TabSheet {
 		return rows;
 	}
 
+	/** everybody who played, also replaced and eliminated players, each once */
+	static List<String> usernames(List<PlayerRow> rows) {
+		return rows.stream().filter(row -> row.stay() != null && row.lastOfName()).map(row -> row.stay().username())
+				.filter(username -> !username.isBlank()).distinct().toList();
+	}
+
 	private Grid<PlayerRow> createPlayers(List<PlayerRow> rows, boolean finished) {
 		Grid<PlayerRow> grid = new Grid<>();
 		grid.addColumn(row -> text(row.slot(), "id")).setHeader("Slot").setAutoWidth(true).setFlexGrow(0);
 		grid.addColumn(row -> row.stay() != null ? row.stay().username() : "open".equals(text(row.slot(), "username")) ? "frei"
 				: text(row.slot(), "username")).setHeader("Spieler").setAutoWidth(true);
 		grid.addColumn(row -> row.stay() == null ? "" : row.stay().turns()).setHeader("Züge").setAutoWidth(true);
+		grid.addComponentColumn(row -> row.stay() == null || !row.lastOfName() ? new Span()
+				: playerButton.apply(row.stay().username())).setHeader("Spieleranalyse").setAutoWidth(true);
 		if (finished) {
 			// the turns of running games are locked
 			grid.addComponentColumn(row -> {

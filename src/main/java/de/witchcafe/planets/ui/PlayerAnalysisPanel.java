@@ -45,7 +45,8 @@ import de.witchcafe.planets.PlayerAnalysis.ScorePoint;
 class PlayerAnalysisPanel extends VerticalLayout {
 
 	private static final Map<String, String> CATEGORY_LABELS = Map.of(
-			"win", "Siege", "survived", "überlebt", "dead", "ausgeschieden", "left", "aufgegeben");
+			"win", "Siege", "survived", "überlebt", "dead", "besiegt", "left", "aufgegeben",
+			"dropped", "entfernt");
 
 	private record Metric(String label, ToDoubleFunction<ScorePoint> value) {
 	}

@@ -17,7 +17,7 @@ public record PlayerAnalysis(
 		List<String> assessment,
 		List<PlayedGame> games) {
 
-	/** category is "win", "survived", "dead" or "left" (resigned) */
+	/** category is "win", "survived", "dead" (eliminated), "left" (resigned) or "dropped" (missed three turns) */
 	public record PlayedGame(
 			long gameId,
 			String gameName,

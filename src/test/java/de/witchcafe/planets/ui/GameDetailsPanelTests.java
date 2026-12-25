@@ -33,6 +33,7 @@ class GameDetailsPanelTests {
 		assertEquals(Arrays.asList(first, back, null), rows.stream().map(PlayerRow::stay).toList());
 		assertEquals(List.of(false, true, true), rows.stream().map(PlayerRow::last).toList());
 		assertEquals(List.of(false, true, true), rows.stream().map(PlayerRow::lastOfName).toList());
+		assertEquals(List.of("anna"), GameDetailsPanel.usernames(rows));
 	}
 
 	@Test
