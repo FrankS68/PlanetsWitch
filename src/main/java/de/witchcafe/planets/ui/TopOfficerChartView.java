@@ -47,6 +47,12 @@ import de.witchcafe.planets.OfficerSnapshotRepository;
 @Menu(order = -1, icon = "vaadin:trophy", title = "Top Officers")
 public class TopOfficerChartView extends VerticalLayout {
 
+	/** "Name (ID)" for a race name */
+	static String raceLabel(String race) {
+		int id = java.util.Arrays.asList(RACES).indexOf(race);
+		return id > 0 ? String.format("%s (%d)", race, id) : race;
+	}
+
 	static final String[] RACES = {
 			"", "Solar Federation", "Lizard Alliance", "Empire of the Birds", "Hordes of Fury",
 			"Privateer Bands", "Cyborg", "Crystal Confederation", "Evil Empire",

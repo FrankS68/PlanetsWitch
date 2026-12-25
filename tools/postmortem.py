@@ -154,8 +154,9 @@ def swings(curve, key, minimum):
     return sorted(found, key=lambda swing: swing["from"])
 
 
-def create(game_id, slot, username=None):
-    """computes and stores the numbers; returns the post mortem"""
+def read_slot(game_id, slot, username, observer_type=Observer):
+    """loads all turns the player had the slot in a finished game;
+    returns the observer, the slot analysis, the game (player_analysis.py), who played, the occupancy and the turns"""
     info = api("game/loadinfo", gameid=game_id)
     if not info.get("game"):
         raise ValueError("Spiel %d nicht gefunden" % game_id)
@@ -178,10 +179,16 @@ def create(game_id, slot, username=None):
 
     turns = [turn for turn in range(1, game["lastAliveTurn"] + 1) if any(stay["from"] <= turn <= stay["to"] for stay in stays)]
     with ThreadPoolExecutor(PREFETCH) as pool:
-        observer = Observer(TurnLoader(game_id, slot, turns, pool), slot)
+        observer = observer_type(TurnLoader(game_id, slot, turns, pool), slot)
         analysis = analyse_slot(observer, game_id, slot, username, turns, occupancy, game["finishRank"])
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    result = {"gameId": game_id, "slot": slot, "username": username, "accountId": account_id}
+    player = {"gameId": game_id, "slot": slot, "username": username, "accountId": account_id}
+    return observer, analysis, game, player, occupancy, turns
+
+
+def create(game_id, slot, username=None):
+    """computes and stores the numbers; returns the post mortem"""
+    observer, analysis, game, result, occupancy, turns = read_slot(game_id, slot, username)
     game_file = file_of(result, "game")
     if not game_file.exists():
         write_json(game_file, analysis)

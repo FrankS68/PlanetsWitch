@@ -52,8 +52,12 @@ public record GameAnalysis(
 			Integer ambassadorSentTurn, Integer ambassadorReceivedTurn) {
 	}
 
-	/** direction is "out" (written by the analysed player) or "in" */
-	public record Message(int turn, String direction, int slot, String username, String text, List<String> recipients) {
+	/**
+	 * direction is "out" (written by the analysed player) or "in", recipients are the others in both cases. The
+	 * messages are in the order of writing; id is null in files written before 2026-12-25, there the incoming
+	 * messages of a turn come first
+	 */
+	public record Message(Long id, int turn, String direction, int slot, String username, String text, List<String> recipients) {
 	}
 
 	public String getLabel() {
