@@ -41,7 +41,7 @@ public class PlayerAnalysisView extends VerticalLayout implements BeforeEnterObs
 		grid.addThemeVariants(GridVariant.LUMO_COMPACT, GridVariant.LUMO_ROW_STRIPES);
 		grid.addItemClickListener(event -> analysisTabs.open(event.getItem()));
 		grid.setSizeFull();
-		add(new Span("Klick auf einen Spieler öffnet seine Analyse rechts als Tab."), hint, grid);
+		add(new Span("Klick auf einen Spieler öffnet seine Analyse als Tab."), hint, grid);
 		setSizeFull();
 	}
 

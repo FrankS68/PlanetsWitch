@@ -17,6 +17,7 @@ import com.vaadin.flow.theme.lumo.Lumo;
 @SpringBootApplication
 @StyleSheet(Lumo.STYLESHEET)
 @StyleSheet(Lumo.COMPACT_STYLESHEET)
+@StyleSheet("responsive.css")
 @ColorScheme(ColorScheme.Value.DARK)
 // @NpmPackage(value = "apexcharts", version = "3.45.2")
 // @JsModule("apexcharts") // Vite weiß automatisch, wo in node_modules die main-Datei liegt

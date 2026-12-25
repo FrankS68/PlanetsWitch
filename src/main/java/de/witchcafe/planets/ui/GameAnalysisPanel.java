@@ -25,6 +25,7 @@ import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.select.Select;
 import com.vaadin.flow.component.tabs.TabSheet;
+import com.vaadin.flow.data.renderer.LitRenderer;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.Menu;
@@ -32,6 +33,7 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
 
+import de.witchcafe.base.ui.component.NarrowScreen;
 import de.witchcafe.planets.GameAnalysis;
 import de.witchcafe.planets.GameAnalysis.Contact;
 import de.witchcafe.planets.GameAnalysis.EconomyTurn;
@@ -152,7 +154,7 @@ class GameAnalysisPanel extends VerticalLayout {
 		((XYLineAndShapeRenderer) chart.getXYPlot().getRenderer()).setDefaultShapesVisible(maxTurn <= 50);
 		SVGGraphics2D g2 = new SVGGraphics2D(1200, 500);
 		chart.draw(g2, new java.awt.Rectangle(1200, 500));
-		return String.format("<div style=\"width:100%%;max-width:1200px\">%s</div>",
+		return String.format("<div class=\"chart\" style=\"width:100%%;max-width:1200px\">%s</div>",
 				g2.getSVGElement(null, false, new ViewBox(0, 0, 1200, 500), null, null));
 	}
 
@@ -255,11 +257,18 @@ class GameAnalysisPanel extends VerticalLayout {
 				: String.format("%s (%s)", contact.username(), contact.race()));
 
 		Grid<Message> grid = new Grid<>();
-		grid.addColumn(Message::turn).setHeader("Zug").setAutoWidth(true).setFlexGrow(0);
-		grid.addColumn(message -> "out".equals(message.direction()) ? "→ an" : "← von")
+		Grid.Column<Message> turn = grid.addColumn(Message::turn).setHeader("Zug").setAutoWidth(true).setFlexGrow(0);
+		Grid.Column<Message> direction = grid.addColumn(message -> "out".equals(message.direction()) ? "→ an" : "← von")
 				.setHeader("").setAutoWidth(true).setFlexGrow(0);
-		grid.addColumn(message -> String.join(", ", message.recipients())).setHeader("Spieler").setAutoWidth(true).setFlexGrow(0);
-		grid.addColumn(Message::text).setHeader("Text").setFlexGrow(1);
+		Grid.Column<Message> partner = grid.addColumn(message -> String.join(", ", message.recipients())).setHeader("Spieler").setAutoWidth(true).setFlexGrow(0);
+		Grid.Column<Message> text = grid.addColumn(Message::text).setHeader("Text").setFlexGrow(1);
+		Grid.Column<Message> combined = grid.addColumn(LitRenderer.<Message>of("""
+				<div style="color: var(--lumo-secondary-text-color); font-size: var(--lumo-font-size-s)">${item.head}</div>
+				<div style="overflow-wrap: anywhere">${item.text}</div>""")
+				.withProperty("head", message -> String.format("Zug %d · %s %s", message.turn(),
+						"out".equals(message.direction()) ? "an" : "von", String.join(", ", message.recipients())))
+				.withProperty("text", Message::text)).setHeader("Nachricht").setFlexGrow(1);
+		NarrowScreen.switchColumns(grid, List.of(turn, direction, partner, text), List.of(combined));
 		grid.addThemeVariants(GridVariant.LUMO_WRAP_CELL_CONTENT);
 		grid.setHeight("40em");
 		grid.setItems(analysis.messages());

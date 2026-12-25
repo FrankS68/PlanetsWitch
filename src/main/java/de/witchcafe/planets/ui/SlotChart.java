@@ -102,7 +102,7 @@ final class SlotChart {
 		}
 		SVGGraphics2D g2 = new SVGGraphics2D(WIDTH, HEIGHT);
 		chart.draw(g2, new Rectangle(WIDTH, HEIGHT));
-		return String.format("<div style=\"width:100%%;max-width:%dpx\">%s</div>", WIDTH,
+		return String.format("<div class=\"chart\" style=\"width:100%%;max-width:%dpx\">%s</div>", WIDTH,
 				g2.getSVGElement(null, false, new ViewBox(0, 0, WIDTH, HEIGHT), null, null));
 	}
 }

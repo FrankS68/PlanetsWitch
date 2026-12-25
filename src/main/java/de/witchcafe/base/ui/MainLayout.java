@@ -3,9 +3,11 @@ package de.witchcafe.base.ui;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.HasElement;
 import com.vaadin.flow.component.applayout.AppLayout;
+import com.vaadin.flow.component.applayout.DrawerToggle;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.H1;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.VaadinIcon;
@@ -13,6 +15,10 @@ import com.vaadin.flow.component.orderedlayout.Scroller;
 import com.vaadin.flow.component.sidenav.SideNav;
 import com.vaadin.flow.component.splitlayout.SplitLayout;
 import com.vaadin.flow.component.sidenav.SideNavItem;
+import com.vaadin.flow.router.AfterNavigationEvent;
+import com.vaadin.flow.router.AfterNavigationObserver;
+import com.vaadin.flow.router.BeforeEnterEvent;
+import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.Layout;
 import com.vaadin.flow.server.menu.MenuConfiguration;
 import com.vaadin.flow.server.menu.MenuEntry;
@@ -27,21 +33,59 @@ import static com.vaadin.flow.theme.lumo.LumoUtility.*;
 
 @Layout
 @PermitAll
-public final class MainLayout extends AppLayout {
+public final class MainLayout extends AppLayout implements BeforeEnterObserver, AfterNavigationObserver {
 
     /** the player and game analyses, to the right of the route's view while at least one is open */
     private final AnalysisTabs analysisTabs;
     private final SplitLayout split = new SplitLayout();
     private Component routeContent;
 
+    /** the bar is only visible in narrow windows, see responsive.css */
+    private final H1 viewTitle = new H1();
+    /** changes between the view and the analyses, which cover it in narrow windows */
+    private final Button analysesButton = new Button();
+    private boolean showAnalyses;
+
     MainLayout(AnalysisTabs analysisTabs, CurrentUser currentUser, AuthenticationContext authenticationContext) {
         this.analysisTabs = analysisTabs;
         setPrimarySection(Section.DRAWER);
         addToDrawer(createHeader(), new Scroller(createSideNav()));
         currentUser.get().ifPresent(user -> addToDrawer(createUserFooter(user, authenticationContext)));
+        addToNavbar(new DrawerToggle(), createNavbarTitle(), analysesButton);
+        split.addClassName("analysis-split");
         split.setSizeFull();
         split.setSplitterPosition(55);
         analysisTabs.setOnChange(this::arrangeContent);
+        analysisTabs.setOnOpen(() -> showAnalyses(true));
+        analysesButton.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
+        analysesButton.addClickListener(event -> showAnalyses(!showAnalyses));
+        showAnalyses(false);
+    }
+
+    /** before the view, which may open an analysis itself */
+    @Override
+    public void beforeEnter(BeforeEnterEvent event) {
+        showAnalyses(false);
+    }
+
+    @Override
+    public void afterNavigation(AfterNavigationEvent event) {
+        viewTitle.setText(MenuConfiguration.getPageHeader(routeContent).orElse(""));
+    }
+
+    private void showAnalyses(boolean show) {
+        showAnalyses = show && analysisTabs.hasTabs();
+        split.setClassName("show-analyses", showAnalyses);
+        analysesButton.setVisible(analysisTabs.hasTabs());
+        analysesButton.setText(showAnalyses ? "Zurück" : "Analysen");
+        analysesButton.setIcon((showAnalyses ? VaadinIcon.ARROW_LEFT : VaadinIcon.TABS).create());
+    }
+
+    private H1 createNavbarTitle() {
+        // inline: the Lumo utility classes are not loaded in this app
+        viewTitle.getStyle().set("font-size", "var(--lumo-font-size-l)").set("margin", "0").set("flex", "1")
+                .set("min-width", "0").set("overflow", "hidden").set("text-overflow", "ellipsis").set("white-space", "nowrap");
+        return viewTitle;
     }
 
     @Override
@@ -63,6 +107,7 @@ public final class MainLayout extends AppLayout {
         if (!analysisTabs.hasTabs()) {
             split.removeAll();
             setContent(routeContent);
+            showAnalyses(false);
             return;
         }
         // first: setContent removes the old content from its parent, which would be the split

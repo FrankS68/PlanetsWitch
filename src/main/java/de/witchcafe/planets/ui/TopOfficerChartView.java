@@ -34,6 +34,7 @@ import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouteAlias;
 import jakarta.annotation.security.PermitAll;
 
+import de.witchcafe.base.ui.component.NarrowScreen;
 import de.witchcafe.planets.Officer;
 import de.witchcafe.planets.OfficerRepository;
 import de.witchcafe.planets.OfficerSnapshot;
@@ -102,10 +103,10 @@ public class TopOfficerChartView extends VerticalLayout {
 	private void createOfficerGrid() {
 		officerGrid.addColumn(Officer::getRank).setHeader("Platz").setAutoWidth(true).setFlexGrow(0);
 		officerGrid.addColumn(Officer::getUsername).setHeader("Spieler").setAutoWidth(true);
-		officerGrid.addColumn(Officer::getLevelname).setHeader("Rang").setAutoWidth(true);
+		Grid.Column<Officer> level = officerGrid.addColumn(Officer::getLevelname).setHeader("Rang").setAutoWidth(true);
 		officerGrid.addColumn(Officer::getRating).setHeader("Rating").setAutoWidth(true);
-		officerGrid.addColumn(Officer::getExperience).setHeader("Erfahrung").setAutoWidth(true);
-		officerGrid.addColumn(Officer::getTonssunk).setHeader("Versenkte Tonnage").setAutoWidth(true);
+		Grid.Column<Officer> experience = officerGrid.addColumn(Officer::getExperience).setHeader("Erfahrung").setAutoWidth(true);
+		Grid.Column<Officer> tonsSunk = officerGrid.addColumn(Officer::getTonssunk).setHeader("Versenkte Tonnage").setAutoWidth(true);
 		officerGrid.addComponentColumn(officer -> {
 			Button graph = new Button("Graph", VaadinIcon.CLUSTER.create(), event -> getUI().ifPresent(ui ->
 					ui.navigate("graph", QueryParameters.simple(Map.of("player", officer.getAccountid())))));
@@ -120,6 +121,7 @@ public class TopOfficerChartView extends VerticalLayout {
 		officerGrid.addComponentColumn(officer -> analysisTabs.createPlayerButton(officer.getUsername()))
 				.setHeader("Spieleranalyse").setAutoWidth(true).setFlexGrow(0).setFrozenToEnd(true);
 		officerGrid.setAllRowsVisible(true);
+		NarrowScreen.hideColumns(officerGrid, List.of(level, experience, tonsSunk));
 	}
 
 	/** the officers of the race from the latest leaderboard load (former top officers keep their old rank) */
@@ -178,7 +180,7 @@ public class TopOfficerChartView extends VerticalLayout {
 		SVGGraphics2D g2 = new SVGGraphics2D(1200, 600);
 		chart.draw(g2, new java.awt.Rectangle(1200, 600));
 		// scale with the page instead of a fixed 1200px
-		return String.format("<div style=\"width:100%%;max-width:1200px\">%s</div>",
+		return String.format("<div class=\"chart\" style=\"width:100%%;max-width:1200px\">%s</div>",
 				g2.getSVGElement(null, false, new ViewBox(0, 0, 1200, 600), null, null));
 	}
 

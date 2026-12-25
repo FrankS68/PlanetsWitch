@@ -18,11 +18,11 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @Configuration
 public class PlanetsSecurityConfig {
 
-	/** the graph library, a public file without any data; Vaadin's rules would refuse it (403) */
+	/** the graph library and the stylesheet, public files without any data; Vaadin's rules would refuse them */
 	@Bean
 	@Order(0)
 	SecurityFilterChain staticFilesFilterChain(HttpSecurity http) throws Exception {
-		http.securityMatcher("/neovis/**").authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
+		http.securityMatcher("/neovis/**", "/responsive.css").authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
 		return http.build();
 	}
 

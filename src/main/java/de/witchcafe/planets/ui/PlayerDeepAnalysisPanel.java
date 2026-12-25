@@ -28,6 +28,7 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.RouterLink;
 import com.vaadin.flow.shared.Registration;
 
+import de.witchcafe.base.ui.component.NarrowScreen;
 import de.witchcafe.planets.DeepQuestion;
 import de.witchcafe.planets.DeepQuestionService;
 import de.witchcafe.planets.DossierRequestService;
@@ -325,7 +326,9 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 	}
 
 	private void addGameColumns(Grid<DeepGame> grid) {
-		grid.addColumn(DeepGame::getLabel).setHeader("Spiel").setAutoWidth(true).setFrozen(true);
+		Grid.Column<DeepGame> label = grid.addColumn(DeepGame::getLabel).setHeader("Spiel").setAutoWidth(true);
+		// in a narrow window the frozen column would leave no room for the others
+		NarrowScreen.observe(grid, narrow -> label.setFrozen(!narrow));
 		grid.addColumn(DeepGame::race).setHeader("Rasse").setAutoWidth(true);
 		grid.addColumn(DeepGame::outcome).setHeader("Ergebnis").setAutoWidth(true);
 		if (openGame != null) {

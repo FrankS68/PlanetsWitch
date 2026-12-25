@@ -773,8 +773,11 @@ window.openMenuAt = function(menu, event) {
 	menu.style.top = '0px';
 	menu.style.display = 'block';
 	const origin = menu.getBoundingClientRect();
-	menu.style.left = (event.clientX - origin.left) + 'px';
-	menu.style.top = (event.clientY - origin.top) + 'px';
+	// not beyond the right and lower edge, there is little room on a phone
+	const x = Math.max(0, Math.min(event.clientX, window.innerWidth - origin.width));
+	const y = Math.max(0, Math.min(event.clientY, window.innerHeight - origin.height));
+	menu.style.left = (x - origin.left) + 'px';
+	menu.style.top = (y - origin.top) + 'px';
 }
 
 window.setupContextMenu = function() {
@@ -785,8 +788,7 @@ window.setupContextMenu = function() {
         console.log("Netzwerk ist bereit, binde Kontextmenü...");
         
         if (viz.network) {
-            viz.network.on("oncontext", function (params) {
-                params.event.preventDefault();
+            const openMenu = function (params, position) {
                 // looked up each time: the menus are created anew when the view is attached again
                 const gameMenu = document.getElementById('game-context-menu');
                 const playerMenu = document.getElementById('player-context-menu');
@@ -801,12 +803,12 @@ window.setupContextMenu = function() {
 		        	if (selectedNodeData.type == 'Player'){
 						console.log("Player Knoten gefunden!", nodeId);
 						gameMenu.style.display = 'none';
-						openMenuAt(playerMenu, params.event);
+						openMenuAt(playerMenu, position);
 		        	}
 		        	else if (selectedNodeData.type == 'Game'){
 						console.log("Game Knoten gefunden!", nodeId);
 						playerMenu.style.display = 'none';
-						openMenuAt(gameMenu, params.event);
+						openMenuAt(gameMenu, position);
 		        	}
 		        	else{
 						console.log("unbekannten Knoten gefunden!", nodeId);
@@ -819,7 +821,18 @@ window.setupContextMenu = function() {
 					playerMenu.style.display = 'none';
 		            gameMenu.style.display = 'none';
 		        }
+            };
+            viz.network.on("oncontext", function (params) {
+                params.event.preventDefault();
+                openMenu(params, params.event);
             });
+            // touch screens have no right click: a long press opens the menu, a tap elsewhere closes it
+            viz.network.on("hold", function (params) {
+                if (params.event.pointerType !== 'mouse') {
+                    openMenu(params, { clientX: params.event.center.x, clientY: params.event.center.y });
+                }
+            });
+            viz.network.on("click", closeMenus);
         }
     });
 
@@ -853,6 +866,10 @@ window.handleMenuAction = function(type) {
 	if (type === 'archiveFinished') window.graphView.$server.downloadFinishedArchives(String(p.name));
 	if (type === 'playerAnalysis') window.graphView.$server.analysePlayer(String(p.name));
 
+	closeMenus();
+}
+
+window.closeMenus = function() {
 	document.getElementById('player-context-menu').style.display = 'none';
 	document.getElementById('game-context-menu').style.display = 'none';
 }

@@ -7,6 +7,7 @@ import java.util.List;
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.contextmenu.MenuItem;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Anchor;
 import com.vaadin.flow.component.html.Main;
@@ -14,6 +15,8 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.html.NativeButton;
 import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.VaadinIcon;
+import com.vaadin.flow.component.menubar.MenuBar;
+import com.vaadin.flow.component.menubar.MenuBarVariant;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.provider.ListDataProvider;
@@ -30,6 +33,7 @@ import com.vaadin.flow.router.RouterLink;
 import jakarta.annotation.security.PermitAll;
 import com.vaadin.flow.theme.lumo.LumoUtility;
 
+import de.witchcafe.base.ui.component.NarrowScreen;
 import de.witchcafe.base.ui.component.ViewToolbar;
 import de.witchcafe.planets.Game;
 import de.witchcafe.planets.GamesService;
@@ -113,7 +117,7 @@ class GameListView extends Main implements BeforeEnterObserver {
         // gameGrid.addColumn(Game::getName).setHeader("Name").setFlexGrow(30).setWidth("0px");
         // gameGrid.addColumn(Game::getStatusname).setHeader("Status").setFlexGrow(10).setWidth("0px");
 
-        gameGrid.addComponentColumn(item -> {
+        Grid.Column<Game> options = gameGrid.addComponentColumn(item -> {
             HorizontalLayout actions = new HorizontalLayout();
             
             Button editBtn = new Button(new Icon(VaadinIcon.EDIT));
@@ -141,6 +145,11 @@ class GameListView extends Main implements BeforeEnterObserver {
             
             return actions;
         }).setHeader("Optionen").setFlexGrow(50).setWidth("0px");
+        Grid.Column<Game> optionsMenu = gameGrid.addComponentColumn(this::createOptionsMenu)
+        		.setWidth("4rem").setFlexGrow(0).setFrozenToEnd(true);
+        NarrowScreen.switchColumns(gameGrid, List.of(options, gameGrid.getColumnByKey("datecreated")), List.of(optionsMenu));
+        // the names need most of the little room
+        NarrowScreen.observe(gameGrid, narrow -> gameGrid.getColumnByKey("name").setFlexGrow(narrow ? 6 : 1));
         gameGrid.addItemClickListener(event -> analysisTabs.openGame(event.getItem().getGameId(), event.getItem().getName()));
         gameGrid.setSizeFull();
 
@@ -173,6 +182,26 @@ class GameListView extends Main implements BeforeEnterObserver {
 		dataProvider.getItems().addAll(all);
 		dataProvider.refreshAll();	
     }
+
+	/** the links of the column "Optionen" for narrow windows; a click on the row opens the details */
+	private MenuBar createOptionsMenu(Game item) {
+		MenuBar menuBar = new MenuBar();
+		menuBar.addThemeVariants(MenuBarVariant.LUMO_TERTIARY_INLINE, MenuBarVariant.LUMO_ICON);
+		MenuItem more = menuBar.addItem(VaadinIcon.ELLIPSIS_DOTS_V.create());
+		more.setAriaLabel("Optionen " + item.getName());
+		String id = item.getGameId();
+		more.getSubMenu().addItem("Game Events", event -> navigate("events/" + id));
+		more.getSubMenu().addItem("Game Scores", event -> navigate("rawscores/" + id)).setEnabled(item.getScoresLoaded());
+		more.getSubMenu().addItem("Planets Chart", event -> navigate("shipscores/" + id + "/planets"));
+		more.getSubMenu().addItem("Capitalships Chart", event -> navigate("shipscores/" + id + "/capitalships"));
+		more.getSubMenu().addItem("Freighters Chart", event -> navigate("shipscores/" + id + "/freighters"));
+		more.getSubMenu().addItem("Starbases Chart", event -> navigate("shipscores/" + id + "/starbases"));
+		return menuBar;
+	}
+
+	private void navigate(String location) {
+		getUI().ifPresent(ui -> ui.navigate(location));
+	}
 
 	private RouterLink getChartLink(Game item, String type, String titles) {
 		RouteParameters params = new RouteParameters(

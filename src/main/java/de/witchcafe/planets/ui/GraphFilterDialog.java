@@ -92,6 +92,7 @@ public class GraphFilterDialog extends Dialog {
 		editor.setWidth("45%");
 		HorizontalLayout top = new HorizontalLayout(treeColumn, editor);
 		top.setWidthFull();
+		top.addClassName("stack-narrow");
 
 		cypherArea.setWidthFull();
 		cypherArea.setMinHeight("140px");

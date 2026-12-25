@@ -12,9 +12,11 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import jakarta.annotation.security.PermitAll;
 
+import de.witchcafe.base.ui.component.NarrowScreen;
 import de.witchcafe.planets.GamesService;
 import de.witchcafe.planets.Player;
 import de.witchcafe.planets.PlayerRepository;
+import java.util.List;
 
 @Route("players")
 @PageTitle("Player List")
@@ -37,6 +39,8 @@ class PlayerListView extends Main {
         grid.setColumns("name", "accountid", "historyLoaded", "activeGamesLoaded");
         grid.addComponentColumn(player -> analysisTabs.createPlayerButton(player.getName()))
         		.setHeader("Spieleranalyse").setAutoWidth(true).setFlexGrow(0).setFrozenToEnd(true);
+        NarrowScreen.hideColumns(grid, List.of(grid.getColumnByKey("accountid"), grid.getColumnByKey("historyLoaded"),
+        		grid.getColumnByKey("activeGamesLoaded")));
         dataProvider = new ListDataProvider<Player>(new ArrayList<Player>());
         grid.setDataProvider(dataProvider);
         add(grid);
