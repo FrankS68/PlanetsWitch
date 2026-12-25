@@ -1,7 +1,7 @@
 """Analyses the last finished games of one planets.nu player via the public API.
 
 Writes data/analysis/player-<username>.json with, per game, the outcome (win,
-survived, eliminated, resigned), the player's score curve per turn (planets, ships,
+survived, eliminated, resigned, dropped), the player's score curve per turn (planets, ships,
 starbases, military score, planet rank against the leader), alliances and the
 deaths of the other slots. An "assessment" (list of paragraphs written by Aletheia) is
 kept when the file is rewritten. The Vaadin view "Spieleranalyse" (/playeranalysis) shows it.
@@ -20,11 +20,11 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from occupancy import RACES, Occupancy  # noqa: E402
+from occupancy import DROPPED, ENDS, RACES, RESIGNED, SLOT_DEAD, Occupancy  # noqa: E402
 
 MILESTONE_TURNS = (10, 20, 30, 50, 80)
 # event types of game/loadinfo
-ALLIANCE_FORMED, GAME_WON, SLOT_DEAD, ALLIANCE_BROKEN = 4, 6, 7, 9
+ALLIANCE_FORMED, GAME_WON, ALLIANCE_BROKEN = 4, 6, 9
 OUTPUT_DIR = Path(__file__).resolve().parent.parent / "data" / "analysis"
 
 
@@ -43,6 +43,18 @@ def winners(events):
         if event["eventtype"] == GAME_WON:
             return [name.replace("+", " ") for name in re.findall(r"@(\S+)", event["description"])]
     return []
+
+
+def departure(occupancy, slot, account_id, turn_left, death_turn):
+    """why the player left the game; None if they stayed until the end
+
+    turnleft of the history is also set when a player is eliminated, so only the events tell the reason."""
+    if turn_left is None:
+        return ENDS[SLOT_DEAD] if death_turn is not None else None
+    stay = next((stay for stay in reversed(occupancy.stays.get(slot, [])) if stay["accountId"] == account_id), None)
+    if stay and stay["end"]:
+        return stay["end"]
+    return ENDS[SLOT_DEAD] if death_turn == turn_left else ENDS[RESIGNED]
 
 
 def analyse_game(entry, username):
@@ -85,18 +97,20 @@ def analyse_game(entry, username):
     played = [point for point in curve if entry["turnjoined"] <= point["turn"] <= last_alive]
     at_end = played[-1] if played else None
     won = winners(events)
+    reason = departure(occupancy, slot, account_id, turn_left, death_turn)
     if username.lower().strip() in (name.lower().strip() for name in won):
         partners = [name.strip() for name in won if name.lower().strip() != username.lower().strip()]
         outcome = "Sieg" + (" (mit %s)" % ", ".join(partners) if partners else "")
         category = "win"
-    elif turn_left is not None:
-        # leaving removes the ships at once, the remaining planets stay in the slot's score
-        outcome = "aufgegeben in Zug %d (noch %d Planeten, %d Kriegsschiffe)" % (
-            turn_left, at_end["planets"] if at_end else 0, at_end["capitalShips"] if at_end else 0)
-        category = "left"
-    elif death_turn is not None:
-        outcome = "ausgeschieden in Zug %d" % death_turn
+    elif reason == ENDS[SLOT_DEAD]:
+        outcome = "besiegt in Zug %d" % (turn_left or death_turn)
         category = "dead"
+    elif reason is not None:
+        # leaving removes the ships at once, the remaining planets stay in the slot's score
+        outcome = "%s in Zug %d (%snoch %d Planeten, %d Kriegsschiffe)" % (
+            reason, turn_left, "drei Züge verpasst, " if reason == ENDS[DROPPED] else "",
+            at_end["planets"] if at_end else 0, at_end["capitalShips"] if at_end else 0)
+        category = "dropped" if reason == ENDS[DROPPED] else "left"
     else:
         outcome = "überlebt, Platz %d" % entry["finishrank"]
         category = "survived"

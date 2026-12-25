@@ -1,13 +1,17 @@
 package de.witchcafe.planets.ui;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.UIDetachedException;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
@@ -17,6 +21,7 @@ import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.orderedlayout.Scroller;
 import com.vaadin.flow.component.tabs.Tab;
 import com.vaadin.flow.component.tabs.TabSheet;
+import com.vaadin.flow.server.Command;
 import com.vaadin.flow.spring.annotation.SpringComponent;
 import com.vaadin.flow.spring.annotation.UIScope;
 import com.vaadin.flow.spring.security.AuthenticationContext;
@@ -133,6 +138,76 @@ public class AnalysisTabs extends TabSheet {
 	}
 
 	/**
+	 * Button that creates the analyses of all these players who have none yet, one after the other
+	 * in the background (some seconds each). Existing ones are renewed every night anyway.
+	 */
+	Button createAllPlayersButton(List<String> usernames) {
+		String label = "Alle Spieler analysieren";
+		Button button = new Button(label, VaadinIcon.USERS.create());
+		button.addThemeVariants(ButtonVariant.LUMO_SMALL);
+		button.setTooltipText("Legt für jeden Spieler dieses Spiels eine Spieleranalyse an, soweit es noch keine gibt");
+		button.addClickListener(event -> {
+			List<String> missing = usernames.stream().filter(username -> !running.contains(username.toLowerCase())
+					&& analysisService.findPlayer(username).isEmpty()).toList();
+			if (missing.isEmpty()) {
+				Notification.show("Alle Spieleranalysen sind schon da oder werden gerade erstellt.");
+				return;
+			}
+			missing.forEach(username -> running.add(username.toLowerCase()));
+			button.setEnabled(false);
+			button.setText(String.format("Läuft … 0 von %d", missing.size()));
+			createAnalyses(missing, done -> button.setText(String.format("Läuft … %d von %d", done, missing.size())), () -> {
+				button.setText(label);
+				button.setEnabled(true);
+			});
+		});
+		return button;
+	}
+
+	/** runs the analyses one after the other; goes on if one fails or the user closes the page */
+	private void createAnalyses(List<String> usernames, IntConsumer progress, Runnable whenDone) {
+		UI ui = UI.getCurrent();
+		PlayerDeepAnalysisPanel.poll(ui, 1);
+		new Thread(() -> {
+			List<String> failed = new ArrayList<>();
+			for (int i = 0; i < usernames.size(); i++) {
+				String username = usernames.get(i);
+				try {
+					// somebody else may have created it in the meantime
+					if (analysisService.findPlayer(username).isEmpty()) {
+						analysisService.runPlayerAnalysis(username);
+					}
+				}
+				catch (Exception exc) {
+					System.err.println(exc.getMessage());
+					failed.add(username);
+				}
+				int done = i + 1;
+				access(ui, () -> {
+					running.remove(username.toLowerCase());
+					progress.accept(done);
+				});
+			}
+			access(ui, () -> {
+				PlayerDeepAnalysisPanel.poll(ui, -1);
+				whenDone.run();
+				String created = String.format("%d Spieleranalysen angelegt.", usernames.size() - failed.size());
+				Notification.show(failed.isEmpty() ? created : created + " Fehlgeschlagen: " + String.join(", ", failed),
+						8000, Notification.Position.MIDDLE);
+			});
+		}, "player-analyses").start();
+	}
+
+	private static void access(UI ui, Command command) {
+		try {
+			ui.access(command);
+		}
+		catch (UIDetachedException exc) {
+			// the page was closed, nobody is left to be told
+		}
+	}
+
+	/**
 	 * overview and, built when first selected, the deeper analysis of communication and play style
 	 * and the messages per game with the review of contradictions
 	 */
@@ -170,7 +245,8 @@ public class AnalysisTabs extends TabSheet {
 		open("details:" + gameId, name == null || name.isBlank() ? gameId : name, String.format("Spiel %s [%s]",
 				name == null ? "" : name, gameId),
 				() -> new GameDetailsPanel(gameId, gamesService, analysisService, matrixService,
-						this::open, (slot, username) -> openPostmortem(Long.parseLong(gameId), slot, username)));
+						this::open, (slot, username) -> openPostmortem(Long.parseLong(gameId), slot, username),
+						this::createPlayerButton, this::createAllPlayersButton));
 	}
 
 	/** the post mortem of one player in a finished game; the tab offers to create it if there is none */
