@@ -115,7 +115,10 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 		HorizontalLayout header = new HorizontalLayout(new H3("Kommunikation und Spielverhalten"),
 				new Span(String.format("%d Spiele, Stand %s", games.size(), deep.generated())), createRunButton("Nur Zahlen neu laden"));
 		header.setAlignItems(FlexComponent.Alignment.BASELINE);
-		add(header, createRequestRow(deep));
+		add(header);
+		if (requestService.mayRequest(admin)) {
+			add(createRequestRow(deep));
+		}
 
 		add(new H4("Einschätzung von Aletheia"));
 		if (deep.notes() == null || deep.notes().isEmpty()) {

@@ -85,7 +85,33 @@ Client-ID und Secret der Discord-Anwendung eintragen. Redirect-URI dort:
 - Von außen zu: `sudo rm /etc/nginx/sites-enabled/planets.witchcafe.de && sudo systemctl reload nginx`
 - App anhalten: `docker compose down` (die Daten bleiben; nie mit `-v`).
 
-## Einschränkung
+## Abgleich mit Spiekeroog
 
-Dossiers und Post-mortems brauchen Claude auf dem Rechner. Auf IONOS gibt es das nicht: Dort angelegte Aufträge
-bleiben liegen, neue Auswertungen entstehen nur auf Spiekeroog und kommen mit der nächsten Kopie.
+Dossiers, Post-mortems und die Bewertung von Dialogen brauchen Claude, das nur auf Spiekeroog läuft.
+`tools/ionos_sync.py` verbindet beide, gestartet von Spiekeroog aus:
+
+- Aufträge von IONOS holen, prüfen und in `data/dossier-requests` ablegen. Dort bearbeitet sie `dossier_run.py`;
+  sie zählen zur gemeinsamen Tagesgrenze.
+- `data/analysis` und den Stand der Aufträge nach IONOS schicken. Auf IONOS neuere Dateien bleiben, gelöscht wird
+  nichts.
+
+Crontab von `claudine` auf Spiekeroog:
+
+```
+* * * * * cd $HOME/planetswitch && python3 -I tools/ionos_sync.py >> $HOME/agenten/logs/ionos-sync.log 2>&1
+```
+
+Aufträge anlegen dürfen auf IONOS nur Admins (`PLANETSWITCH_DOSSIER_REQUESTS_ADMIN_ONLY` in
+`docker-compose.ionos.yml`), denn jeder Lauf kostet Tokens.
+
+Der Zugang besteht aus zwei Schlüsseln auf Spiekeroog (`~/.ssh/ionos_analysis`, `~/.ssh/ionos_requests`, Hosts
+`ionos-analysis` und `ionos-requests` in `~/.ssh/config`). In `~/.ssh/authorized_keys` auf IONOS sind sie auf `rsync`
+in einem Verzeichnis beschränkt:
+
+```
+restrict,command="/usr/bin/rrsync -wo -no-del /home/claudine/planetswitch/data/analysis" ssh-ed25519 …
+restrict,command="/usr/bin/rrsync -no-del /home/claudine/planetswitch/data/dossier-requests" ssh-ed25519 …
+```
+
+Nicht abgeglichen werden die Datenbank, die Archive in `data/games` und die Benutzer. Neue Vertiefungsfragen immer auf
+Spiekeroog anlegen: Eine Frage, die auf IONOS angelegt wird, erreicht Aletheia nicht.

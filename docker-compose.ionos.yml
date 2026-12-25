@@ -11,6 +11,9 @@ services:
   app:
     environment:
       JAVA_TOOL_OPTIONS: -Xmx640m
+      # dossiers, post mortems and reviews of messages cost Claude tokens (Spiekeroog works them off,
+      # tools/ionos_sync.py): only admins get the buttons here
+      PLANETSWITCH_DOSSIER_REQUESTS_ADMIN_ONLY: "true"
     ports: !override
       - "127.0.0.1:8086:8081"
 
