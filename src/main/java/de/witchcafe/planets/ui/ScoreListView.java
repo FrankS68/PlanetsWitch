@@ -1,6 +1,7 @@
 package de.witchcafe.planets.ui;
 
 import java.util.ArrayList;
+import de.witchcafe.base.ui.component.NarrowScreen;
 import de.witchcafe.planets.SlotOccupancy;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +61,7 @@ class ScoreListView extends Main implements BeforeEnterObserver{
         scoreGrid.setColumnOrder(List.of("turn", "slot", "player", "name", "planets", "starbases", "capitalships", "freighters")
         		.stream().map(scoreGrid::getColumnByKey).toList());
 
+        NarrowScreen.hideColumns(scoreGrid, List.of(scoreGrid.getColumnByKey("name")));
         scoreGrid.setSizeFull();
 
         setSizeFull();

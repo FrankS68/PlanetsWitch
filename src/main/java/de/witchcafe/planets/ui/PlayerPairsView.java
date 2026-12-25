@@ -79,7 +79,7 @@ public class PlayerPairsView extends VerticalLayout implements BeforeEnterObserv
 		gameGrid.addColumn(game -> game.datecreated() == null ? "" : game.datecreated().substring(0, 10))
 				.setHeader("Erstellt").setAutoWidth(true).setFlexGrow(0);
 		gameGrid.addColumn(game -> String.format("%s [%s]", game.name(), game.gameId())).setHeader("Spiel")
-				.setTooltipGenerator(game -> "Klick öffnet die Details rechts als Tab").setAutoWidth(true);
+				.setTooltipGenerator(game -> "Klick öffnet die Details als Tab").setAutoWidth(true);
 		gameGrid.addItemClickListener(event -> analysisTabs.openGame(event.getItem().gameId(), event.getItem().name()));
 		gameGrid.addColumn(SharedGame::statusname).setHeader("Status").setAutoWidth(true);
 		gameGrid.addColumn(SharedGame::turn).setHeader("Zug").setAutoWidth(true);

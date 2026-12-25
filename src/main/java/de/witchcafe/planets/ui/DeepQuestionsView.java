@@ -25,6 +25,7 @@ import com.vaadin.flow.router.Route;
 import jakarta.annotation.security.RolesAllowed;
 
 import de.witchcafe.auth.AppRoles;
+import de.witchcafe.base.ui.component.NarrowScreen;
 import de.witchcafe.planets.DeepQuestion;
 import de.witchcafe.planets.DeepQuestionService;
 import de.witchcafe.planets.GameAnalysisService;
@@ -89,11 +90,11 @@ public class DeepQuestionsView extends VerticalLayout implements BeforeEnterObse
 		add(addRow);
 
 		grid.addColumn(DeepQuestion::text).setHeader("Frage").setFlexGrow(1);
-		grid.addColumn(question -> question.isAuto() ? "automatisch: " + question.section() : "Aletheia")
+		Grid.Column<DeepQuestion> answeredBy = grid.addColumn(question -> question.isAuto() ? "automatisch: " + question.section() : "Aletheia")
 				.setHeader("Beantwortet durch").setAutoWidth(true).setFlexGrow(0);
-		grid.addColumn(question -> ("frank".equals(question.origin()) ? "Frank, " : "Standard, ") + question.added())
+		Grid.Column<DeepQuestion> origin = grid.addColumn(question -> ("frank".equals(question.origin()) ? "Frank, " : "Standard, ") + question.added())
 				.setHeader("Herkunft").setAutoWidth(true).setFlexGrow(0);
-		grid.addColumn(this::status).setHeader("Stand").setAutoWidth(true).setFlexGrow(0);
+		Grid.Column<DeepQuestion> state = grid.addColumn(this::status).setHeader("Stand").setAutoWidth(true).setFlexGrow(0);
 		grid.addComponentColumn(question -> {
 			Checkbox active = new Checkbox(question.active());
 			active.setEnabled(!question.isAuto());
@@ -106,6 +107,7 @@ public class DeepQuestionsView extends VerticalLayout implements BeforeEnterObse
 			return active;
 		}).setHeader("Aktiv").setAutoWidth(true).setFlexGrow(0);
 		grid.addThemeVariants(GridVariant.LUMO_COMPACT, GridVariant.LUMO_ROW_STRIPES, GridVariant.LUMO_WRAP_CELL_CONTENT);
+		NarrowScreen.hideColumns(grid, List.of(answeredBy, origin, state));
 		grid.setAllRowsVisible(true);
 		grid.addSelectionListener(event -> showAnswers(event.getFirstSelectedItem().orElse(null)));
 		add(new Span("Klick auf eine Frage zeigt die Antworten aus allen Dossiers."), grid);

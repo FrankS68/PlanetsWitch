@@ -49,6 +49,8 @@ public class AnalysisTabs extends TabSheet {
 	private final Set<String> running = new HashSet<>();
 	private Runnable onChange = () -> {
 	};
+	private Runnable onOpen = () -> {
+	};
 
 	private final GameAnalysisService analysisService;
 	private final DeepQuestionService questionService;
@@ -72,6 +74,11 @@ public class AnalysisTabs extends TabSheet {
 	/** called when the first tab opens or the last one closes */
 	public void setOnChange(Runnable onChange) {
 		this.onChange = onChange;
+	}
+
+	/** called whenever a tab is opened or selected again by a button or link */
+	public void setOnOpen(Runnable onOpen) {
+		this.onOpen = onOpen;
 	}
 
 	public boolean hasTabs() {
@@ -284,6 +291,7 @@ public class AnalysisTabs extends TabSheet {
 			}
 		}
 		setSelectedTab(tab);
+		onOpen.run();
 	}
 
 	private void close(String key, Tab tab) {

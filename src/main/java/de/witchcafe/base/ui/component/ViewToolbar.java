@@ -24,7 +24,7 @@ public final class ViewToolbar extends Composite<Header> {
         title.addClassNames(FontSize.XLARGE, Margin.NONE, FontWeight.LIGHT);
 
         var toggleAndTitle = new Div(drawerToggle, title);
-        toggleAndTitle.addClassNames(Display.FLEX, AlignItems.CENTER);
+        toggleAndTitle.addClassNames(Display.FLEX, AlignItems.CENTER, "view-toolbar-title");
         getContent().add(toggleAndTitle);
 
         if (components.length > 0) {

@@ -175,7 +175,7 @@ class PlayerAnalysisPanel extends VerticalLayout {
 		game.alliances().forEach(alliance -> chart.getXYPlot().addDomainMarker(new ValueMarker(alliance.turn())));
 		SVGGraphics2D g2 = new SVGGraphics2D(1200, 450);
 		chart.draw(g2, new java.awt.Rectangle(1200, 450));
-		return String.format("<div style=\"width:100%%;max-width:1200px\">%s</div>",
+		return String.format("<div class=\"chart\" style=\"width:100%%;max-width:1200px\">%s</div>",
 				g2.getSVGElement(null, false, new ViewBox(0, 0, 1200, 450), null, null));
 	}
 }

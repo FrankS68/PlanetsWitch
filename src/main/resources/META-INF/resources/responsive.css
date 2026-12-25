@@ -1,0 +1,125 @@
+/*
+ * Adjustments for phones and other narrow windows. The query is the one with which vaadin-app-layout
+ * turns the drawer into an overlay; the width is also in NarrowScreen.java.
+ */
+
+/* the bar with the menu button is only needed where the drawer is hidden */
+@media (min-width: 801px) and (min-height: 601px) {
+	vaadin-app-layout::part(navbar) {
+		display: none;
+	}
+}
+
+@media (max-width: 800px), (max-height: 600px) {
+	/* title and menu button are in the bar of MainLayout */
+	.view-toolbar-title {
+		display: none !important;
+	}
+
+	/* rows of fields and buttons wrap, except those in table cells */
+	vaadin-horizontal-layout {
+		flex-wrap: wrap;
+	}
+
+	vaadin-grid-cell-content vaadin-horizontal-layout {
+		flex-wrap: nowrap;
+	}
+
+	vaadin-horizontal-layout > *,
+	vaadin-vertical-layout > * {
+		max-width: 100%;
+	}
+
+	vaadin-vertical-layout {
+		--vaadin-vertical-layout-padding: var(--lumo-space-s);
+	}
+
+	h2, h3, h4 {
+		overflow-wrap: anywhere;
+	}
+
+	/* the analyses cover the view instead of sharing the width with it */
+	.analysis-split {
+		position: relative;
+	}
+
+	.analysis-split::part(splitter) {
+		display: none;
+	}
+
+	.analysis-split > [slot="primary"] {
+		flex: 1 1 100% !important;
+		width: 100%;
+	}
+
+	.analysis-split > [slot="secondary"] {
+		position: absolute;
+		inset: 0;
+		visibility: hidden;
+	}
+
+	/* hidden, but with its size: the graph would lose its position otherwise */
+	.analysis-split.show-analyses > [slot="primary"] {
+		visibility: hidden;
+	}
+
+	.analysis-split.show-analyses > [slot="secondary"] {
+		visibility: visible;
+	}
+
+	/* scaled down to the width of a phone the labels of a chart could not be read */
+	.chart {
+		overflow-x: auto;
+	}
+
+	.chart > svg {
+		display: block;
+		min-width: 800px;
+	}
+
+	/* toolbar and table share the height, so only the table scrolls */
+	main {
+		display: flex;
+		flex-direction: column;
+	}
+
+	main > vaadin-grid {
+		flex: 1 1 0;
+		height: auto !important;
+	}
+
+	/* the graph fills the rest of the screen: swiping on it moves the graph, not the page */
+	#viz {
+		flex: 1 1 0;
+		height: auto !important;
+		min-height: 15rem;
+		box-sizing: border-box;
+	}
+
+	/* large enough for a finger */
+	#game-context-menu li,
+	#player-context-menu li {
+		list-style: none;
+		padding: 0.6rem 1rem;
+	}
+
+	/* columns side by side go below each other */
+	.stack-narrow > * {
+		width: 100% !important;
+	}
+}
+
+/* the row names of the player matrix stay visible while it is scrolled sideways */
+.matrix-row-name {
+	position: sticky;
+	left: 0;
+	z-index: 1;
+	background: var(--lumo-base-color);
+}
+
+@media (max-width: 800px) {
+	.matrix-row-name {
+		max-width: 8rem;
+		overflow: hidden;
+	}
+}

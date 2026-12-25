@@ -13,6 +13,7 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import jakarta.annotation.security.PermitAll;
 
+import de.witchcafe.base.ui.component.NarrowScreen;
 import de.witchcafe.planets.GameAnalysis;
 import de.witchcafe.planets.GameAnalysisService;
 
@@ -35,18 +36,19 @@ public class GameAnalysisView extends VerticalLayout implements BeforeEnterObser
 	GameAnalysisView(GameAnalysisService analysisService, AnalysisTabs analysisTabs) {
 		this.analysisService = analysisService;
 		this.analysisTabs = analysisTabs;
-		grid.addColumn(GameAnalysis::gameId).setHeader("Spiel-ID").setAutoWidth(true).setFlexGrow(0).setSortable(true);
+		Grid.Column<GameAnalysis> id = grid.addColumn(GameAnalysis::gameId).setHeader("Spiel-ID").setAutoWidth(true).setFlexGrow(0).setSortable(true);
 		grid.addColumn(GameAnalysis::gameName).setHeader("Spiel").setAutoWidth(true).setSortable(true);
 		grid.addColumn(GameAnalysis::username).setHeader("Topofficer").setAutoWidth(true).setSortable(true);
 		grid.addColumn(GameAnalysis::race).setHeader("Rasse").setAutoWidth(true);
-		grid.addColumn(GameAnalysis::slot).setHeader("Slot").setAutoWidth(true).setFlexGrow(0);
+		Grid.Column<GameAnalysis> slotColumn = grid.addColumn(GameAnalysis::slot).setHeader("Slot").setAutoWidth(true).setFlexGrow(0);
 		grid.addColumn(GameAnalysis::turns).setHeader("Züge").setAutoWidth(true).setFlexGrow(0);
 		grid.addColumn(analysis -> analysis.finishRank() != null && analysis.finishRank() > 0 ? analysis.finishRank() : null)
 				.setHeader("Platz").setAutoWidth(true).setFlexGrow(0);
 		grid.addThemeVariants(GridVariant.LUMO_COMPACT, GridVariant.LUMO_ROW_STRIPES);
 		grid.addItemClickListener(event -> analysisTabs.open(event.getItem()));
+		NarrowScreen.hideColumns(grid, List.of(id, slotColumn));
 		grid.setSizeFull();
-		add(new Span("Klick auf ein Spiel öffnet seine Analyse rechts als Tab."), hint, grid);
+		add(new Span("Klick auf ein Spiel öffnet seine Analyse als Tab."), hint, grid);
 		setSizeFull();
 	}
 

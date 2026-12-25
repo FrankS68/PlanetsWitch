@@ -102,7 +102,9 @@ class PlayerMatrixPanel extends VerticalLayout {
 		table.getStyle().set("display", "grid").set("gap", "2px").set("align-items", "stretch")
 				.set("grid-template-columns", String.format("max-content repeat(%d, minmax(3.5rem, 6rem))", players.size()));
 		Div head = row();
-		head.add(cell("", "columnheader"));
+		Div corner = cell("", "columnheader");
+		corner.addClassName("matrix-row-name");
+		head.add(corner);
 		players.forEach(player -> {
 			Div name = cell(player.username(), "columnheader");
 			// text-overflow has no effect in a flex container
@@ -115,6 +117,8 @@ class PlayerMatrixPanel extends VerticalLayout {
 		for (Participant a : players) {
 			Div row = row();
 			Div name = cell(label(a), "rowheader");
+			name.addClassName("matrix-row-name");
+			name.setTitle(label(a));
 			name.getStyle().set("justify-content", "flex-start").set("padding-right", "var(--lumo-space-m)");
 			row.add(name);
 			for (Participant b : players) {
