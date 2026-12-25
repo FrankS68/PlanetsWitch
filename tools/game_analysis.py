@@ -152,19 +152,19 @@ def analyse_slot(load, game_id, slot, username, turns, occupancy, finish_rank):
             entry = contact(other, message["turn"])
             entry["sent" if outgoing else "received"] += 1
             entry["firstMessageTurn"] = entry["firstMessageTurn"] or message["turn"]
-            messages.append({"turn": message["turn"], "direction": "out" if outgoing else "in",
+            messages.append({"id": message["id"], "turn": message["turn"], "direction": "out" if outgoing else "in",
                              "slot": other, "username": name_at(other, message["turn"]),
                              "text": message_text(message.get("body"))})
 
-    # one message to several players is stored once per recipient
+    # one message to several players is stored once per recipient; the ids grow in the order of writing
     grouped = {}
-    for message in messages:
+    for message in sorted(messages, key=lambda m: (m["turn"], m["id"])):
         key = (message["turn"], message["direction"], message["text"])
         if key in grouped:
             grouped[key]["recipients"].append(message["username"])
         else:
             grouped[key] = dict(message, recipients=[message["username"]])
-    messages = sorted(grouped.values(), key=lambda m: (m["turn"], m["direction"]))
+    messages = list(grouped.values())
 
     first_warship = next((b for b in builds if b["warship"] and b["origin"] == "gebaut"), None)
     by_turn = {e["turn"]: e for e in economy}

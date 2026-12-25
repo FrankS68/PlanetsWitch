@@ -10,16 +10,20 @@ dossier answered ends here:
       files a request for one player, or for the n most urgent dossiers (Aletheia's daily run)
   python3 -I tools/dossier_run.py postmortem <gameId> <slot> [username]
       by hand, the post mortem of one player in one finished game (tools/postmortem.py)
+  python3 -I tools/dossier_run.py dialogue <gameId> <slot> [username]
+      by hand, the review of a player's messages in one finished game (tools/dialogue.py)
   python3 -I tools/dossier_run.py work
       works off the filed requests one after the other; cron calls it every minute
 
 The app files requests the same way (DossierRequestService): data/dossier-requests/<slug>.json
 with username, all, trigger and state (waiting, running, done, failed); post mortems are
-postmortem-<gameId>-<slot>-<slug>.json with kind "postmortem", gameId, slot and username. At most DAILY_LIMIT
+postmortem-<gameId>-<slot>-<slug>.json with kind "postmortem", gameId, slot and username, reviews of
+messages the same with "dialogue" instead of "postmortem". At most DAILY_LIMIT
 requests of the app are worked on per day. data/dossier-requests/runs.jsonl logs all runs.
 
 Claude gets the data in the prompt and has no tools, so nothing in a player's message can make it
-do anything; it only returns the answers as JSON (tools/dossier_prompt.md, postmortem_prompt.md).
+do anything; it only returns the answers as JSON (tools/dossier_prompt.md, postmortem_prompt.md,
+dialogue_prompt.md).
 """
 import argparse
 import json
@@ -32,6 +36,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import dialogue  # noqa: E402
 import postmortem  # noqa: E402
 from dossier import build_context, dossier_path, find_work, save  # noqa: E402
 
@@ -57,6 +62,20 @@ POSTMORTEM_SCHEMA = {
         "turningPoints": {"type": "array", "items": {
             "type": "object", "additionalProperties": False, "required": ["turn", "title", "text"],
             "properties": {"turn": {"type": "integer"}, "title": {"type": "string"}, "text": {"type": "string"}}}}}}
+
+DIALOGUE_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["summary", "findings"],
+    "properties": {
+        "summary": PARAGRAPHS,
+        "findings": {"type": "array", "items": {
+            "type": "object", "additionalProperties": False,
+            "required": ["kind", "player", "confidence", "title", "text", "messages"],
+            "properties": {
+                "kind": {"type": "string", "enum": ["Widerspruch", "Wort und Tat", "Kurswechsel", "Auffälligkeit"]},
+                "player": {"type": "string"},
+                "confidence": {"type": "string", "enum": list(dialogue.CONFIDENCES)},
+                "title": {"type": "string"}, "text": {"type": "string"},
+                "messages": {"type": "array", "items": {"type": "integer"}}}}}}}
 
 
 class RunError(Exception):
@@ -150,18 +169,36 @@ def run(username, everything=False, with_refresh=True, trigger="hand"):
     return entry
 
 
-def run_postmortem(game_id, slot, username=None, trigger="hand"):
+def run_postmortem(game_id, slot, username):
     """the post mortem of one player in one finished game: numbers, then the text"""
+    post = postmortem.create(game_id, slot, username)
+    reply = ask_claude(postmortem.build_context(post), "postmortem_prompt.md", POSTMORTEM_SCHEMA)
+    postmortem.save_text(post, reply["structured_output"])
+    return post["username"], reply, "Post-mortem geschrieben."
+
+
+def run_dialogue(game_id, slot, username):
+    """the review of one player's messages in one finished game: what happened, then the findings"""
+    talk = dialogue.create(game_id, slot, username)
+    if not talk["messages"]:
+        raise RunError("%s hat in diesem Spiel keine Nachrichten gewechselt" % talk["username"])
+    reply = ask_claude(dialogue.build_context(talk), "dialogue_prompt.md", DIALOGUE_SCHEMA)
+    count = dialogue.save_review(talk, reply["structured_output"])
+    return talk["username"], reply, "Dialoge bewertet, Befunde: %d." % count
+
+
+GAME_RUNS = {"postmortem": run_postmortem, "dialogue": run_dialogue}
+
+
+def run_game(kind, game_id, slot, username=None, trigger="hand"):
+    """a post mortem or a review of messages, from start to end; returns a summary"""
     started = datetime.now()
-    entry = {"time": now(), "username": username or "", "kind": "postmortem", "gameId": game_id, "slot": slot,
+    entry = {"time": now(), "username": username or "", "kind": kind, "gameId": game_id, "slot": slot,
              "trigger": trigger, "ok": False}
     try:
-        post = postmortem.create(game_id, slot, username)
-        entry["username"] = post["username"]
-        reply = ask_claude(postmortem.build_context(post), "postmortem_prompt.md", POSTMORTEM_SCHEMA)
+        entry["username"], reply, message = GAME_RUNS[kind](game_id, slot, username)
         entry.update(tokens(reply))
-        postmortem.save_text(post, reply["structured_output"])
-        entry.update(ok=True, message="Post-mortem geschrieben.")
+        entry.update(ok=True, message=message)
     except (RunError, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
         entry["message"] = "Zeitüberschreitung" if isinstance(error, subprocess.TimeoutExpired) else str(error)
     finally:
@@ -224,9 +261,9 @@ def work():
             continue
         content = dict(content, state="running", started=now())
         write_json(path, content)
-        if content.get("kind") == "postmortem":
-            entry = run_postmortem(int(content["gameId"]), int(content["slot"]), content["username"],
-                                   content.get("trigger", "app"))
+        if content.get("kind") in GAME_RUNS:
+            entry = run_game(content["kind"], int(content["gameId"]), int(content["slot"]), content["username"],
+                             content.get("trigger", "app"))
         else:
             entry = run(content["username"], bool(content.get("all")), trigger=content.get("trigger", "app"))
         write_json(path, dict(content, state="done" if entry["ok"] else "failed", finished=now(),
@@ -255,16 +292,17 @@ def main():
     run_parser.add_argument("--no-refresh", action="store_true")
     commands.add_parser("request").add_argument("username")
     commands.add_parser("request-next").add_argument("count", type=int)
-    postmortem_parser = commands.add_parser("postmortem")
-    postmortem_parser.add_argument("game", type=int)
-    postmortem_parser.add_argument("slot", type=int)
-    postmortem_parser.add_argument("username", nargs="?")
+    for kind in GAME_RUNS:
+        game_parser = commands.add_parser(kind)
+        game_parser.add_argument("game", type=int)
+        game_parser.add_argument("slot", type=int)
+        game_parser.add_argument("username", nargs="?")
     commands.add_parser("work")
     args = parser.parse_args()
-    if args.command in ("run", "postmortem"):
+    if args.command == "run" or args.command in GAME_RUNS:
         with lock(wait=True):
             entry = run(args.username, args.all, not args.no_refresh) if args.command == "run" \
-                else run_postmortem(args.game, args.slot, args.username)
+                else run_game(args.command, args.game, args.slot, args.username)
         print(json.dumps(entry, ensure_ascii=False, indent=1))
         sys.exit(0 if entry["ok"] else 1)
     elif args.command == "work":

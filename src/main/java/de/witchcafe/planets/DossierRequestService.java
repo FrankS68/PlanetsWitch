@@ -17,7 +17,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.annotations.SerializedName;
 
 /**
- * Asks for a run on one player dossier or one post mortem. The app cannot start Claude itself (it runs in a container),
+ * Asks for a run on one player dossier, one post mortem or one review of messages. The app cannot start Claude itself (it runs in a container),
  * so it files a request in data/dossier-requests; tools/dossier_run.py on the host works it off and
  * writes the state back into the same file.
  */
@@ -26,7 +26,7 @@ public class DossierRequestService {
 
 	/**
 	 * state is waiting, running, done or failed; message says what came out of the run. kind is
-	 * "postmortem" with gameId, slot and username, or null for a dossier
+	 * "postmortem" or "dialogue" with gameId, slot and username, or null for a dossier
 	 */
 	public record Request(String username, @SerializedName("all") boolean everything, String trigger, String state,
 			String requested, String started, String finished, String message, String kind, Long gameId, Integer slot) {
@@ -35,6 +35,9 @@ public class DossierRequestService {
 			return "waiting".equals(state) || "running".equals(state);
 		}
 	}
+
+	private static final String POSTMORTEM = "postmortem";
+	private static final String DIALOGUE = "dialogue";
 
 	private final Path directory;
 	private final Gson gson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
@@ -47,8 +50,8 @@ public class DossierRequestService {
 		return directory.resolve(username.toLowerCase().replaceAll("[^a-z0-9_-]+", "_") + ".json");
 	}
 
-	private Path file(long gameId, int slot, String username) {
-		return directory.resolve(String.format("postmortem-%d-%d-%s", gameId, slot, file(username).getFileName()));
+	private Path file(String kind, long gameId, int slot, String username) {
+		return directory.resolve(String.format("%s-%d-%d-%s", kind, gameId, slot, file(username).getFileName()));
 	}
 
 	/** the last request for the player, if there was one */
@@ -58,7 +61,12 @@ public class DossierRequestService {
 
 	/** the last request for the post mortem, if there was one */
 	public Optional<Request> findPostmortem(long gameId, int slot, String username) {
-		return read(file(gameId, slot, username));
+		return read(file(POSTMORTEM, gameId, slot, username));
+	}
+
+	/** the last request for the review of the player's messages, if there was one */
+	public Optional<Request> findDialogue(long gameId, int slot, String username) {
+		return read(file(DIALOGUE, gameId, slot, username));
 	}
 
 	private Optional<Request> read(Path file) {
@@ -83,8 +91,17 @@ public class DossierRequestService {
 
 	/** files a request for a post mortem unless one is open */
 	public synchronized Request requestPostmortem(long gameId, int slot, String username) throws IOException {
-		return write(file(gameId, slot, username),
-				new Request(username, false, "app", "waiting", now(), null, null, "", "postmortem", gameId, slot));
+		return requestGame(POSTMORTEM, gameId, slot, username);
+	}
+
+	/** files a request for the review of the player's messages unless one is open */
+	public synchronized Request requestDialogue(long gameId, int slot, String username) throws IOException {
+		return requestGame(DIALOGUE, gameId, slot, username);
+	}
+
+	private Request requestGame(String kind, long gameId, int slot, String username) throws IOException {
+		return write(file(kind, gameId, slot, username),
+				new Request(username, false, "app", "waiting", now(), null, null, "", kind, gameId, slot));
 	}
 
 	private static String now() {

@@ -29,6 +29,16 @@ class DossierRequestServiceTests {
 	}
 
 	@Test
+	void testRequestDialogue(@TempDir Path dir) throws Exception {
+		DossierRequestService service = new DossierRequestService(dir.toString());
+		service.requestDialogue(42, 4, "lomize");
+		String json = Files.readString(dir.resolve("dialogue-42-4-lomize.json"));
+		assertTrue(json.contains("\"kind\": \"dialogue\""), json);
+		assertTrue(service.findDialogue(42, 4, "lomize").orElseThrow().isOpen());
+		assertTrue(service.findPostmortem(42, 4, "lomize").isEmpty());
+	}
+
+	@Test
 	void testRequestDossierIsFiledOnce(@TempDir Path dir) throws Exception {
 		DossierRequestService service = new DossierRequestService(dir.toString());
 		service.request("Moulliez D", true);

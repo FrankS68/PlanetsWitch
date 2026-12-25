@@ -116,6 +116,12 @@ public class GameAnalysisService {
 				.filter(post -> isSame(username, post.username())).findFirst();
 	}
 
+	/** the review of a player's messages in a finished game, empty if there is none yet */
+	public Optional<DialogueReview> findDialogue(long gameId, int slot, String username) {
+		return read(String.format("dialogue-game%d-slot%d", gameId, slot), DialogueReview.class).stream()
+				.filter(dialogue -> isSame(username, dialogue.username())).findFirst();
+	}
+
 	/** the analyses of all players in a game, sorted by slot */
 	public List<GameAnalysis> findByGame(long gameId) {
 		return read(String.format("game%d-slot\\d+", gameId), GameAnalysis.class).stream()

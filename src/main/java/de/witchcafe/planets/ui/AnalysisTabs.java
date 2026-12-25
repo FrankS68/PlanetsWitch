@@ -134,7 +134,7 @@ public class AnalysisTabs extends TabSheet {
 
 	/**
 	 * overview and, built when first selected, the deeper analysis of communication and play style
-	 * and the messages that mention strategies
+	 * and the messages per game with the review of contradictions
 	 */
 	private Component createPlayerContent(PlayerAnalysis player) {
 		TabSheet sheet = new TabSheet();
@@ -144,16 +144,16 @@ public class AnalysisTabs extends TabSheet {
 		deep.setWidthFull();
 		Tab deepTab = sheet.add("Vertiefung", deep);
 		deepTab.setTooltipText("Kommunikation und Spielverhalten");
-		StrategyQuotesPanel quotes = new StrategyQuotesPanel(player.username(), analysisService);
-		Tab quotesTab = sheet.add("Erwähnungen", quotes);
-		quotesTab.setTooltipText("Nachrichten, die Pläne und Strategien erwähnen");
+		DialoguePanel dialogues = new DialoguePanel(player.username(), analysisService, requestService);
+		Tab dialoguesTab = sheet.add("Dialoge", dialogues);
+		dialoguesTab.setTooltipText("Nachrichten je Spiel in zeitlicher Reihenfolge, Widersprüche und Auffälligkeiten");
 		sheet.addSelectedChangeListener(event -> {
 			if (event.getSelectedTab() == deepTab && deep.getChildren().findAny().isEmpty()) {
 				deep.add(new PlayerDeepAnalysisPanel(player.username(), analysisService, questionService, requestService,
 						authenticationContext.hasRole(AppRoles.ADMIN), this::open));
 			}
-			else if (event.getSelectedTab() == quotesTab) {
-				quotes.refresh();
+			else if (event.getSelectedTab() == dialoguesTab) {
+				dialogues.refresh();
 			}
 		});
 		return sheet;

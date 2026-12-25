@@ -90,7 +90,7 @@ public record PlayerDeepAnalysis(
 	public record HullCount(String hull, int count) {
 	}
 
-	/** direction is "out" (written by the player) or "in"; with are the recipients or the sender */
+	/** a message that mentions plans and strategies; direction is "out" (written by the player) or "in"; with are the recipients or the sender */
 	public record StrategyQuote(
 			long gameId, String gameName, int turn, String direction, List<String> with, List<String> keywords, String text) {
 	}

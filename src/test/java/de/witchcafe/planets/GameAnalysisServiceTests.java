@@ -44,4 +44,16 @@ class GameAnalysisServiceTests {
 		assertEquals(2, service.findByGame(42).size());
 		assertEquals(2, service.findAll().size());
 	}
+
+	@Test
+	void testDialogueIsNoGameAnalysis(@TempDir Path dir) throws Exception {
+		Files.writeString(dir.resolve("dialogue-game42-slot6.json"), """
+				{"gameId":42,"slot":6,"username":"spin","review":{"summary":[],"findings":[
+				{"kind":"Widerspruch","player":"spin","confidence":"belegt","title":"t","text":"x","turn":3,"messages":[7,9]}]}}""");
+		GameAnalysisService service = new GameAnalysisService(dir.toString(), "python");
+		assertEquals(List.of(7L, 9L), service.findDialogue(42, 6, "Spin").orElseThrow().review().findings().get(0).messages());
+		assertEquals(true, service.findDialogue(42, 6, "grobhammer").isEmpty());
+		assertEquals(true, service.find(42, 6, "spin").isEmpty());
+		assertEquals(List.of(), service.findAll());
+	}
 }

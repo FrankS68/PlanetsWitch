@@ -44,7 +44,6 @@ STRATEGY_WORDS = [
     "bündnis", "krieg", "angriff", "frieden", "grenze", "gemeinsam", "hilfe", "flotte", "feind", "verbündet",
 ]
 STRATEGY_PATTERN = re.compile(r"\b(%s)\b" % "|".join(re.escape(word) for word in STRATEGY_WORDS), re.IGNORECASE)
-MAX_QUOTES = 60
 
 
 class TurnLoader:
@@ -201,7 +200,7 @@ def main():
         # when the set of analysed games last changed; answers written before are outdated
         "dataSince": now,
         "games": results,
-        "strategyQuotes": quotes[:MAX_QUOTES],
+        "strategyQuotes": quotes,
         "strategyQuotesTotal": len(quotes),
     }
     target = OUTPUT_DIR / base_file.name.replace(".json", "-deep.json")
