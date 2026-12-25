@@ -49,6 +49,8 @@ class GameDetailsPanel extends TabSheet {
 	private final Consumer<GameAnalysis> openAnalysis;
 	/** gets slot and username */
 	private final BiConsumer<Integer, String> openPostmortem;
+	/** whether a missing post mortem can be requested */
+	private final boolean canRequest;
 	/** button for the player analysis of one player */
 	private final Function<String, Component> playerButton;
 	/** button that creates the player analyses of all these players */
@@ -57,13 +59,14 @@ class GameDetailsPanel extends TabSheet {
 
 	GameDetailsPanel(String gameId, GamesService gamesService, GameAnalysisService analysisService,
 			PlayerMatrixService matrixService, Consumer<GameAnalysis> openAnalysis,
-			BiConsumer<Integer, String> openPostmortem, Function<String, Component> playerButton,
+			BiConsumer<Integer, String> openPostmortem, boolean canRequest, Function<String, Component> playerButton,
 			Function<List<String>, Component> allPlayersButton) {
 		this.gameId = gameId;
 		this.gamesService = gamesService;
 		this.analysisService = analysisService;
 		this.openAnalysis = openAnalysis;
 		this.openPostmortem = openPostmortem;
+		this.canRequest = canRequest;
 		this.playerButton = playerButton;
 		this.allPlayersButton = allPlayersButton;
 		setWidthFull();
@@ -220,8 +223,11 @@ class GameDetailsPanel extends TabSheet {
 				}
 				int slot = row.stay().slot();
 				String username = row.stay().username();
-				Button button = new Button(analysisService.findPostmortem(Long.parseLong(gameId), slot, username).isPresent()
-						? "ansehen" : "erstellen …", event -> openPostmortem.accept(slot, username));
+				boolean exists = analysisService.findPostmortem(Long.parseLong(gameId), slot, username).isPresent();
+				if (!exists && !canRequest) {
+					return new Span();
+				}
+				Button button = new Button(exists ? "ansehen" : "erstellen …", event -> openPostmortem.accept(slot, username));
 				button.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE, ButtonVariant.LUMO_SMALL);
 				button.setAriaLabel("Post-mortem " + username);
 				return button;

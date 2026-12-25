@@ -53,16 +53,18 @@ class DialoguePanel extends VerticalLayout {
 	private final String username;
 	private final GameAnalysisService service;
 	private final DossierRequestService requestService;
+	private final boolean canRequest;
 	/** the dossier shown, null if there is none yet */
 	private PlayerDeepAnalysis shown;
 	private final VerticalLayout content = new VerticalLayout();
 	/** ends the waiting for the open request, if there is one */
 	private Runnable waiting;
 
-	DialoguePanel(String username, GameAnalysisService service, DossierRequestService requestService) {
+	DialoguePanel(String username, GameAnalysisService service, DossierRequestService requestService, boolean canRequest) {
 		this.username = username;
 		this.service = service;
 		this.requestService = requestService;
+		this.canRequest = canRequest;
 		setPadding(false);
 		content.setPadding(false);
 	}
@@ -118,7 +120,9 @@ class DialoguePanel extends VerticalLayout {
 		}
 		Review review = service.findDialogue(game.gameId(), game.slot(), username).map(DialogueReview::review).orElse(null);
 		MessageList list = new MessageList(messages, review == null ? List.of() : review.findings(), strategyTexts(game));
-		content.add(createRequestRow(game, review));
+		if (canRequest) {
+			content.add(createRequestRow(game, review));
+		}
 		if (review != null) {
 			content.add(createReview(review, list));
 		}

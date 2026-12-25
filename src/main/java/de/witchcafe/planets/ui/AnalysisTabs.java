@@ -219,7 +219,7 @@ public class AnalysisTabs extends TabSheet {
 		deep.setWidthFull();
 		Tab deepTab = sheet.add("Vertiefung", deep);
 		deepTab.setTooltipText("Kommunikation und Spielverhalten");
-		DialoguePanel dialogues = new DialoguePanel(player.username(), analysisService, requestService);
+		DialoguePanel dialogues = new DialoguePanel(player.username(), analysisService, requestService, canRequest());
 		Tab dialoguesTab = sheet.add("Dialoge", dialogues);
 		dialoguesTab.setTooltipText("Nachrichten je Spiel in zeitlicher Reihenfolge, Widersprüche und Auffälligkeiten");
 		sheet.addSelectedChangeListener(event -> {
@@ -240,12 +240,17 @@ public class AnalysisTabs extends TabSheet {
 				() -> new GameAnalysisPanel(analysis));
 	}
 
+	private boolean canRequest() {
+		return requestService.mayRequest(authenticationContext.hasRole(AppRoles.ADMIN));
+	}
+
 	/** the details of any game, with links to its analyses if there are some */
 	public void openGame(String gameId, String name) {
 		open("details:" + gameId, name == null || name.isBlank() ? gameId : name, String.format("Spiel %s [%s]",
 				name == null ? "" : name, gameId),
 				() -> new GameDetailsPanel(gameId, gamesService, analysisService, matrixService,
 						this::open, (slot, username) -> openPostmortem(Long.parseLong(gameId), slot, username),
+						canRequest(),
 						this::createPlayerButton, this::createAllPlayersButton));
 	}
 
@@ -253,7 +258,7 @@ public class AnalysisTabs extends TabSheet {
 	public void openPostmortem(long gameId, int slot, String username) {
 		open("postmortem:" + gameId + ":" + slot + ":" + username, "Post-mortem " + username,
 				String.format("Post-mortem von %s in Spiel %d", username, gameId),
-				() -> new PostmortemPanel(gameId, slot, username, analysisService, requestService, this::open));
+				() -> new PostmortemPanel(gameId, slot, username, analysisService, requestService, canRequest(), this::open));
 	}
 
 	/** selects the tab if it is already open, otherwise adds it */

@@ -40,10 +40,21 @@ public class DossierRequestService {
 	private static final String DIALOGUE = "dialogue";
 
 	private final Path directory;
+	private final boolean adminOnly;
 	private final Gson gson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
-	DossierRequestService(@Value("${planetswitch.dossier-requests-dir:data/dossier-requests}") String directory) {
+	DossierRequestService(@Value("${planetswitch.dossier-requests-dir:data/dossier-requests}") String directory,
+			@Value("${planetswitch.dossier-requests-admin-only:false}") boolean adminOnly) {
 		this.directory = Path.of(directory);
+		this.adminOnly = adminOnly;
+	}
+
+	/**
+	 * whether a user may start runs: they cost Claude tokens, so on the public server only admins get
+	 * the buttons. The views leave them out for all others.
+	 */
+	public boolean mayRequest(boolean admin) {
+		return admin || !adminOnly;
 	}
 
 	private Path file(String username) {

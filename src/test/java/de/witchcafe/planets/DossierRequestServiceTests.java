@@ -15,7 +15,7 @@ class DossierRequestServiceTests {
 
 	@Test
 	void testRequestPostmortem(@TempDir Path dir) throws Exception {
-		DossierRequestService service = new DossierRequestService(dir.toString());
+		DossierRequestService service = new DossierRequestService(dir.toString(), false);
 		assertTrue(service.findPostmortem(42, 4, "lomize").isEmpty());
 		service.requestPostmortem(42, 4, "lomize");
 		// tools/dossier_run.py reads these fields
@@ -30,7 +30,7 @@ class DossierRequestServiceTests {
 
 	@Test
 	void testRequestDialogue(@TempDir Path dir) throws Exception {
-		DossierRequestService service = new DossierRequestService(dir.toString());
+		DossierRequestService service = new DossierRequestService(dir.toString(), false);
 		service.requestDialogue(42, 4, "lomize");
 		String json = Files.readString(dir.resolve("dialogue-42-4-lomize.json"));
 		assertTrue(json.contains("\"kind\": \"dialogue\""), json);
@@ -40,9 +40,17 @@ class DossierRequestServiceTests {
 
 	@Test
 	void testRequestDossierIsFiledOnce(@TempDir Path dir) throws Exception {
-		DossierRequestService service = new DossierRequestService(dir.toString());
+		DossierRequestService service = new DossierRequestService(dir.toString(), false);
 		service.request("Moulliez D", true);
 		assertTrue(service.request("Moulliez D", false).everything());
 		assertTrue(Files.exists(dir.resolve("moulliez_d.json")));
+	}
+
+	@Test
+	void testAdminOnly(@TempDir Path dir) {
+		DossierRequestService everyone = new DossierRequestService(dir.toString(), false);
+		assertTrue(everyone.mayRequest(false) && everyone.mayRequest(true));
+		DossierRequestService adminOnly = new DossierRequestService(dir.toString(), true);
+		assertTrue(adminOnly.mayRequest(true) && !adminOnly.mayRequest(false));
 	}
 }

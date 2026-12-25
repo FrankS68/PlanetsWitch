@@ -64,17 +64,19 @@ class PostmortemPanel extends VerticalLayout {
 	private final String username;
 	private final GameAnalysisService service;
 	private final DossierRequestService requestService;
+	private final boolean canRequest;
 	private final Consumer<GameAnalysis> openAnalysis;
 	/** ends the waiting for the open request, if there is one */
 	private Runnable waiting;
 
 	PostmortemPanel(long gameId, int slot, String username, GameAnalysisService service,
-			DossierRequestService requestService, Consumer<GameAnalysis> openAnalysis) {
+			DossierRequestService requestService, boolean canRequest, Consumer<GameAnalysis> openAnalysis) {
 		this.gameId = gameId;
 		this.slot = slot;
 		this.username = username;
 		this.service = service;
 		this.requestService = requestService;
+		this.canRequest = canRequest;
 		this.openAnalysis = openAnalysis;
 	}
 
@@ -95,8 +97,9 @@ class PostmortemPanel extends VerticalLayout {
 		Postmortem post = service.findPostmortem(gameId, slot, username).orElse(null);
 		if (post == null) {
 			add(new H3("Post-mortem " + username), new Paragraph(String.format("Für %s gibt es in diesem Spiel noch kein "
-					+ "Post-mortem. Es liest alle Züge des Spielers von planets.nu, wertet Kämpfe, Verluste und Wirtschaft aus, "
-					+ "und Aletheia schreibt eine Einschätzung dazu. Das dauert ein bis drei Minuten.", username)));
+					+ "Post-mortem.", username) + (canRequest ? " Es liest alle Züge des Spielers von planets.nu, wertet Kämpfe, "
+							+ "Verluste und Wirtschaft aus, und Aletheia schreibt eine Einschätzung dazu. "
+							+ "Das dauert ein bis drei Minuten." : "")));
 		}
 		else {
 			showHeader(post);
@@ -134,7 +137,10 @@ class PostmortemPanel extends VerticalLayout {
 		if (requestService.findPostmortem(gameId, slot, username).filter(Request::isOpen).isPresent()) {
 			waitForRequest(showState);
 		}
-		HorizontalLayout row = new HorizontalLayout(start);
+		HorizontalLayout row = new HorizontalLayout();
+		if (canRequest) {
+			row.add(start);
+		}
 		service.find(gameId, slot, username).ifPresent(analysis -> row.add(new Button("Spielanalyse", event -> openAnalysis.accept(analysis))));
 		row.add(state);
 		row.setAlignItems(FlexComponent.Alignment.BASELINE);
