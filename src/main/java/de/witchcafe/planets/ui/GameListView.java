@@ -7,7 +7,6 @@ import java.util.List;
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
-import com.vaadin.flow.component.contextmenu.MenuItem;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Anchor;
 import com.vaadin.flow.component.html.Main;
@@ -15,8 +14,6 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.html.NativeButton;
 import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.VaadinIcon;
-import com.vaadin.flow.component.menubar.MenuBar;
-import com.vaadin.flow.component.menubar.MenuBarVariant;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.provider.ListDataProvider;
@@ -27,9 +24,6 @@ import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
-import com.vaadin.flow.router.RouteParam;
-import com.vaadin.flow.router.RouteParameters;
-import com.vaadin.flow.router.RouterLink;
 import jakarta.annotation.security.PermitAll;
 import com.vaadin.flow.theme.lumo.LumoUtility;
 
@@ -126,28 +120,14 @@ class GameListView extends Main implements BeforeEnterObserver {
             Button deleteBtn = new Button(new Icon(VaadinIcon.TRASH));
             deleteBtn.addThemeVariants(ButtonVariant.LUMO_ERROR);
             deleteBtn.addClickListener(e -> System.out.println(item.getGameId()+"\t"+item.getName()));
-            item.getScores();
-            
-            RouterLink reportLink = getReportLink(item, "Game Scores");
-            reportLink.setEnabled(item.getScoresLoaded());
 			Button detailsLink = new Button("Game Details",
 					event -> analysisTabs.openGame(item.getGameId(), item.getName()));
 			detailsLink.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
-			actions.add(
-            		detailsLink,
-            		getEventsLink(item, "Game Events"),
-            		reportLink,
-            		getChartLink(item, "planets", "Planets Chart"),
-            		getChartLink(item, "capitalships", "Capitalships Chart"),
-            		getChartLink(item, "freighters", "Freighters Chart"),
-            		getChartLink(item, "starbases", "Starbases Chart"),
-            		editBtn, deleteBtn);
+			actions.add(detailsLink, editBtn, deleteBtn);
             
             return actions;
-        }).setHeader("Optionen").setFlexGrow(50).setWidth("0px");
-        Grid.Column<Game> optionsMenu = gameGrid.addComponentColumn(this::createOptionsMenu)
-        		.setWidth("4rem").setFlexGrow(0).setFrozenToEnd(true);
-        NarrowScreen.switchColumns(gameGrid, List.of(options, gameGrid.getColumnByKey("datecreated")), List.of(optionsMenu));
+        }).setHeader("Optionen").setFlexGrow(0).setWidth("17rem");
+        NarrowScreen.hideColumns(gameGrid, List.of(options, gameGrid.getColumnByKey("datecreated")));
         // the names need most of the little room
         NarrowScreen.observe(gameGrid, narrow -> gameGrid.getColumnByKey("name").setFlexGrow(narrow ? 6 : 1));
         gameGrid.addItemClickListener(event -> analysisTabs.openGame(event.getItem().getGameId(), event.getItem().getName()));
@@ -183,53 +163,6 @@ class GameListView extends Main implements BeforeEnterObserver {
 		dataProvider.refreshAll();	
     }
 
-	/** the links of the column "Optionen" for narrow windows; a click on the row opens the details */
-	private MenuBar createOptionsMenu(Game item) {
-		MenuBar menuBar = new MenuBar();
-		menuBar.addThemeVariants(MenuBarVariant.LUMO_TERTIARY_INLINE, MenuBarVariant.LUMO_ICON);
-		MenuItem more = menuBar.addItem(VaadinIcon.ELLIPSIS_DOTS_V.create());
-		more.setAriaLabel("Optionen " + item.getName());
-		String id = item.getGameId();
-		more.getSubMenu().addItem("Game Events", event -> navigate("events/" + id));
-		more.getSubMenu().addItem("Game Scores", event -> navigate("rawscores/" + id)).setEnabled(item.getScoresLoaded());
-		more.getSubMenu().addItem("Planets Chart", event -> navigate("shipscores/" + id + "/planets"));
-		more.getSubMenu().addItem("Capitalships Chart", event -> navigate("shipscores/" + id + "/capitalships"));
-		more.getSubMenu().addItem("Freighters Chart", event -> navigate("shipscores/" + id + "/freighters"));
-		more.getSubMenu().addItem("Starbases Chart", event -> navigate("shipscores/" + id + "/starbases"));
-		return menuBar;
-	}
-
-	private void navigate(String location) {
-		getUI().ifPresent(ui -> ui.navigate(location));
-	}
-
-	private RouterLink getChartLink(Game item, String type, String titles) {
-		RouteParameters params = new RouteParameters(
-		        new RouteParam("gameId", item.getGameId()),
-		        new RouteParam("gameType", type)
-		    );
-		RouterLink link = new RouterLink(titles, ScoreChartView.class,params);
-		return link;
-	}
-
-	private RouterLink getReportLink(Game item, String titles) {
-		RouteParameters params = new RouteParameters(
-		        new RouteParam("gameId", item.getGameId())
-		        // ,new RouteParam("gameType", type)
-		    );
-		RouterLink link = new RouterLink(titles, ScoreListView.class,params);
-		return link;
-	}
-
-	private RouterLink getEventsLink(Game item,String titles) {
-		RouteParameters params = new RouteParameters(
-		        new RouteParam("gameId", item.getGameId())
-		        // ,new RouteParam("gameType", type)
-		    );
-		RouterLink link = new RouterLink(titles, GameEventsView.class,params);
-		return link;
-	}
-	
 	private TextField getSearchField() {
 		// Das Suchfeld erstellen
 		TextField searchField = new TextField();

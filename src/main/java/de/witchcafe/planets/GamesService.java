@@ -201,8 +201,11 @@ public class GamesService {
 			// System.out.println(score);
 		});
 		Game game = getGame(gameid);
-		game.setScoresLoaded(true);
-		gamesRepository.save(game);
+		// the details can be opened for games that are not in the database
+		if (game != null) {
+			game.setScoresLoaded(true);
+			gamesRepository.save(game);
+		}
 		return allScores;
 	}
 
