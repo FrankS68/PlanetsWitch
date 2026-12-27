@@ -1,6 +1,8 @@
 package de.witchcafe.planets.ui;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -28,20 +30,33 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.tabs.Tab;
 import com.vaadin.flow.component.tabs.TabSheet;
 
+import de.witchcafe.planets.Event;
 import de.witchcafe.planets.GameAnalysis;
 import de.witchcafe.planets.GameAnalysisService;
 import de.witchcafe.planets.GamesService;
 import de.witchcafe.planets.PlayerMatrixService;
+import de.witchcafe.planets.Score;
 import de.witchcafe.planets.SlotOccupancy;
+import de.witchcafe.planets.SlotSeries;
 
 /**
  * The details of one game as planets.nu returns them: description, players and all other values,
- * with buttons for the game analyses that exist, and the player matrix as second tab. Shown as a tab of {@link AnalysisTabs}.
+ * with buttons for the game analyses that exist, the player matrix, events,
+ * scores and charts as further tabs. Shown as a tab of {@link AnalysisTabs}.
  */
 class GameDetailsPanel extends TabSheet {
 
 	/** shown at the top or of no use */
 	private static final Set<String> HIDDEN = Set.of("name", "shortdescription", "description", "password", "lastbackuppath");
+
+	/** tab titles by the kind of score, in the order of the tabs */
+	private static final Map<String, String> CHARTS = new LinkedHashMap<>();
+	static {
+		CHARTS.put("planets", "Planets Chart");
+		CHARTS.put("capitalships", "Capitalships Chart");
+		CHARTS.put("freighters", "Freighters Chart");
+		CHARTS.put("starbases", "Starbases Chart");
+	}
 
 	private final String gameId;
 	private final GamesService gamesService;
@@ -75,14 +90,40 @@ class GameDetailsPanel extends TabSheet {
 		PlayerMatrixPanel matrix = new PlayerMatrixPanel(matrixService);
 		Tab matrixTab = add("Spieler-Matrix", matrix);
 		matrixTab.setTooltipText("Wer von den Spielern schon mit wem gespielt hat");
-		// loads the history of every player, so only when it is wanted
+		LazyPanel<List<Event>> events = new LazyPanel<>(() -> gamesService.getEventsByGameid(gameId), GameEventsView::createEvents);
+		LazyPanel<Scores> scores = new LazyPanel<>(() -> new Scores(gamesService.getScoresByGameid(gameId),
+				gamesService.getOccupancies(gameId, gamesService.loadGameDetails(gameId))), GameDetailsPanel::createScores);
+		Map<Tab, LazyPanel<?>> lazyTabs = new HashMap<>();
+		lazyTabs.put(add("Game Events", events), events);
+		lazyTabs.put(add("Game Scores", scores), scores);
+		CHARTS.forEach((type, title) -> {
+			LazyPanel<List<SlotSeries>> chart = new LazyPanel<>(() -> gamesService.getScoreSeries(gameId, type),
+					series -> ScoreChartView.createChart(series, type));
+			lazyTabs.put(add(title, chart), chart);
+		});
+		// all of them ask planets.nu, the matrix even for the history of every player, so only when it is wanted
 		addSelectedChangeListener(event -> {
 			if (event.getSelectedTab() == matrixTab && matrix.getComponentCount() == 0) {
 				matrix.load(gameId, () -> {
 				});
 			}
+			LazyPanel<?> selected = lazyTabs.get(event.getSelectedTab());
+			if (selected != null) {
+				selected.loadOnce();
+			}
 		});
 		load();
+	}
+
+	private record Scores(List<Score> scores, Map<Integer, List<SlotOccupancy>> occupancies) {
+	}
+
+	private static List<Component> createScores(Scores loaded) {
+		ScoreGrid grid = new ScoreGrid();
+		grid.setScores(loaded.scores(), loaded.occupancies());
+		// the tab grows with its content, so the table needs a height of its own
+		grid.setHeight("70vh");
+		return List.of(grid.createSearchField(), grid);
 	}
 
 	/** planets.nu takes some seconds to answer, so it is asked in the background */

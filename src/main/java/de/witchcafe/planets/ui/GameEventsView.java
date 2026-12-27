@@ -1,11 +1,8 @@
 package de.witchcafe.planets.ui;
 
-import java.util.ArrayList;
+import java.util.List;
 
-import com.google.gson.internal.LinkedTreeMap;
-import com.vaadin.flow.component.Html;
-import com.vaadin.flow.component.html.H1;
-import com.vaadin.flow.component.html.H3;
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.html.Main;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.router.BeforeEnterEvent;
@@ -16,7 +13,6 @@ import jakarta.annotation.security.PermitAll;
 import com.vaadin.flow.theme.lumo.LumoUtility;
 
 import de.witchcafe.planets.Event;
-import de.witchcafe.planets.Game;
 import de.witchcafe.planets.GamesService;
 
 @PageTitle("Game Events")
@@ -39,15 +35,16 @@ public class GameEventsView extends Main implements BeforeEnterObserver{
 	@Override
 	public void beforeEnter(BeforeEnterEvent event) {
         String id = event.getRouteParameters().get("gameId").orElse("no ID");
-        String type = event.getRouteParameters().get("gameType").orElse("planets");
 
-        ArrayList<Event> gameEvents = gamesService.getEventsByGameid(id);
-        gameEvents.forEach(gameEvent -> {
-            add(new Span(gameEvent.toString()));
-        });
+        add(createEvents(gamesService.getEventsByGameid(id)));
         setSizeFull();
 
 
     }
 
+	/** also shown as tab of {@link GameDetailsPanel} */
+	static List<Component> createEvents(List<Event> events) {
+		return events.isEmpty() ? List.of(new Span("Keine Ereignisse vorhanden."))
+				: events.stream().<Component>map(event -> new Span(event.toString())).toList();
+	}
 }

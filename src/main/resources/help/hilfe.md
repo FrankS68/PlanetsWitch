@@ -41,7 +41,7 @@ Seiten: Games, details
 - **Details:** Ein Klick auf ein Spiel öffnet Beschreibung, Spieler und alle Angaben als Tab. Sie kommen
   frisch von planets.nu, das dauert ein paar Sekunden.
 - **Spieler-Matrix** ist der zweite Tab in den Details (siehe eigenes Thema).
-- Unter **Optionen** stehen Ereignisse, Punktetabelle und Diagramme des Spiels.
+- Weitere Tabs in den Details zeigen Ereignisse, Punktetabelle und Diagramme des Spiels.
 
 Kommst du über **Spiele** bei den Top Officers, siehst du nur die Spiele dieses Spielers. **alle Spiele
 anzeigen** hebt das wieder auf.
@@ -49,7 +49,8 @@ anzeigen** hebt das wieder auf.
 ## Punkte und Diagramme eines Spiels
 Seiten: rawscores, shipscores, ScoreShipss, events
 
-In der **Game List** unter **Optionen**:
+In der **Game List** auf ein Spiel klicken und in den Details den Tab wählen. Die Daten kommen beim ersten
+Anklicken von planets.nu, das dauert ein paar Sekunden.
 
 - **Game Scores:** Planeten, Starbases, Kriegsschiffe und Frachter je Zug und Slot
 - **Planets, Capitalships, Freighters** und **Starbases Chart:** derselbe Wert für alle Slots als Diagramm
