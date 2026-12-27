@@ -54,7 +54,7 @@ Anklicken von planets.nu, das dauert ein paar Sekunden.
 
 - **Game Scores:** Planeten, Starbases, Kriegsschiffe und Frachter je Zug und Slot
 - **Planets, Capitalships, Freighters** und **Starbases Chart:** derselbe Wert für alle Slots als Diagramm
-- **Game Events:** die Ereignisse des Spiels
+- **Game Events:** was wann passiert ist, z. B. Beitritte, Bündnisse, Aufgaben und der Sieg; das Neueste steht oben
 
 In den Diagrammen heißt ein **Punkt mit Name**: Ab hier spielt jemand anderes den Slot. **Gestrichelt**
 heißt: Der Slot war unbesetzt.
