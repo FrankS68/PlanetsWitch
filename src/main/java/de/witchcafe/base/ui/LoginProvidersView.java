@@ -1,5 +1,6 @@
 package de.witchcafe.base.ui;
 
+import de.witchcafe.i18n.Texts;
 import de.witchcafe.i18n.TranslatedTitle;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 
@@ -19,6 +20,6 @@ public class LoginProvidersView extends VerticalLayout implements TranslatedTitl
 
 	public LoginProvidersView(ClientRegistrationRepository clientRegistrationRepository) {
 		setSizeFull();
-		add(new ProviderCredentialsPanel(clientRegistrationRepository));
+		add(new ProviderCredentialsPanel(clientRegistrationRepository, Texts.locale()));
 	}
 }

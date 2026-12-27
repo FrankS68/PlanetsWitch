@@ -1,5 +1,6 @@
 package de.witchcafe.base.ui;
 
+import de.witchcafe.i18n.Texts;
 import de.witchcafe.i18n.TranslatedTitle;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.Menu;
@@ -18,6 +19,6 @@ public class UserAdminView extends VerticalLayout implements TranslatedTitle {
 
 	public UserAdminView(UserManagementService userManagementService) {
 		setSizeFull();
-		add(new UserAdminPanel(userManagementService).withPlanetsAdmission());
+		add(new UserAdminPanel(userManagementService, Texts.locale()).withPlanetsAdmission());
 	}
 }
