@@ -2,6 +2,7 @@ package de.witchcafe.base.ui;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.HasElement;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.applayout.AppLayout;
 import com.vaadin.flow.component.applayout.DrawerToggle;
 import com.vaadin.flow.component.button.Button;
@@ -26,6 +27,10 @@ import com.vaadin.flow.spring.security.AuthenticationContext;
 
 import de.witchcafe.auth.AppUserInfo;
 import de.witchcafe.auth.CurrentUser;
+import de.witchcafe.feedback.WishDialog;
+import de.witchcafe.feedback.WishService;
+import de.witchcafe.help.Help;
+import de.witchcafe.help.HelpDialog;
 import de.witchcafe.planets.ui.AnalysisTabs;
 import jakarta.annotation.security.PermitAll;
 
@@ -46,10 +51,12 @@ public final class MainLayout extends AppLayout implements BeforeEnterObserver, 
     private final Button analysesButton = new Button();
     private boolean showAnalyses;
 
-    MainLayout(AnalysisTabs analysisTabs, CurrentUser currentUser, AuthenticationContext authenticationContext) {
+    MainLayout(AnalysisTabs analysisTabs, CurrentUser currentUser, AuthenticationContext authenticationContext,
+            WishService wishService) {
         this.analysisTabs = analysisTabs;
         setPrimarySection(Section.DRAWER);
         addToDrawer(createHeader(), new Scroller(createSideNav()));
+        currentUser.get().ifPresent(user -> addToDrawer(createHelpButtons(user, wishService)));
         currentUser.get().ifPresent(user -> addToDrawer(createUserFooter(user, authenticationContext)));
         addToNavbar(new DrawerToggle(), createNavbarTitle(), analysesButton);
         split.addClassName("analysis-split");
@@ -133,6 +140,35 @@ public final class MainLayout extends AppLayout implements BeforeEnterObserver, 
         var header = new Div(appLogo, appName);
         header.addClassNames(Display.FLEX, Padding.MEDIUM, Gap.MEDIUM, AlignItems.CENTER);
         return header;
+    }
+
+    /** help for the current page and wishes; in the drawer because the bar is hidden in wide windows */
+    private Div createHelpButtons(AppUserInfo user, WishService wishService) {
+        var help = new Button("Wie geht das?", VaadinIcon.QUESTION_CIRCLE_O.create(), e -> {
+            closeOverlay();
+            new HelpDialog(Help.bundled(), UI.getCurrent().getInternals().getActiveViewLocation().getPath()).open();
+        });
+        var wish = new Button("Das ist doof", VaadinIcon.THUMBS_DOWN_O.create(), e -> {
+            closeOverlay();
+            String page = "/" + UI.getCurrent().getInternals().getActiveViewLocation().getPathWithQueryParameters();
+            new WishDialog(wishService,
+                    new WishService.Context(page, user.getUserId().toString(), user.getFullName())).open();
+        });
+        help.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+        wish.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+
+        var buttons = new Div(help, wish);
+        // inline: the Lumo utility classes are not loaded in this app; at the bottom, above the user
+        buttons.getStyle().set("display", "flex").set("flex-wrap", "wrap").set("margin-top", "auto")
+                .set("padding", "var(--lumo-space-s) var(--lumo-space-m) 0");
+        return buttons;
+    }
+
+    /** on phones the drawer covers the page and would stay open behind the dialog */
+    private void closeOverlay() {
+        if (isOverlay()) {
+            setDrawerOpened(false);
+        }
     }
 
     private Div createUserFooter(AppUserInfo user, AuthenticationContext authenticationContext) {

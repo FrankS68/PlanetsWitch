@@ -103,6 +103,17 @@
 		padding: 0.6rem 1rem;
 	}
 
+	/* help: topics above the text, both scroll on their own */
+	.help-body {
+		flex-direction: column;
+		flex-wrap: nowrap;
+	}
+
+	.help-topics {
+		width: 100% !important;
+		max-height: 35%;
+	}
+
 	/* columns side by side go below each other */
 	.stack-narrow > * {
 		width: 100% !important;
