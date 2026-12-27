@@ -1,5 +1,8 @@
 package de.witchcafe.planets.ui;
 
+import static de.witchcafe.i18n.Texts.data;
+import static de.witchcafe.i18n.Texts.t;
+
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -51,12 +54,13 @@ import de.witchcafe.planets.Postmortem.Text;
  */
 class PostmortemPanel extends VerticalLayout {
 
+	/** by the keys of their texts */
 	private static final Map<String, ToDoubleFunction<Point>> METRICS = new LinkedHashMap<>();
 	static {
-		METRICS.put("Planeten", Point::planets);
-		METRICS.put("Kriegsschiffe", Point::warships);
-		METRICS.put("Starbases", Point::starbases);
-		METRICS.put("Militärwert", Point::military);
+		METRICS.put("common.planets", Point::planets);
+		METRICS.put("common.warships", Point::warships);
+		METRICS.put("common.starbases", Point::starbases);
+		METRICS.put("postmortem.military", Point::military);
 	}
 
 	private final long gameId;
@@ -96,10 +100,7 @@ class PostmortemPanel extends VerticalLayout {
 		removeAll();
 		Postmortem post = service.findPostmortem(gameId, slot, username).orElse(null);
 		if (post == null) {
-			add(new H3("Post-mortem " + username), new Paragraph(String.format("Für %s gibt es in diesem Spiel noch kein "
-					+ "Post-mortem.", username) + (canRequest ? " Es liest alle Züge des Spielers von planets.nu, wertet Kämpfe, "
-							+ "Verluste und Wirtschaft aus, und Aletheia schreibt eine Einschätzung dazu. "
-							+ "Das dauert ein bis drei Minuten." : "")));
+			add(new H3(t("postmortem.of", username)), new Paragraph(t(canRequest ? "postmortem.missingRequest" : "postmortem.missing", username)));
 		}
 		else {
 			showHeader(post);
@@ -112,7 +113,7 @@ class PostmortemPanel extends VerticalLayout {
 	}
 
 	private HorizontalLayout createRequestRow(Postmortem post) {
-		Button start = new Button(post == null ? "Post-mortem erstellen" : post.text() == null ? "Text schreiben lassen" : "Neu erstellen");
+		Button start = new Button(post == null ? t("postmortem.create") : post.text() == null ? t("postmortem.writeText") : t("postmortem.recreate"));
 		if (post == null || post.text() == null) {
 			start.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
 		}
@@ -131,7 +132,7 @@ class PostmortemPanel extends VerticalLayout {
 				waitForRequest(showState);
 			}
 			catch (IOException exc) {
-				Notification.show("Auftrag nicht gespeichert: " + exc.getMessage(), 8000, Notification.Position.MIDDLE);
+				Notification.show(t("common.requestNotSaved", exc.getMessage()), 8000, Notification.Position.MIDDLE);
 			}
 		});
 		if (requestService.findPostmortem(gameId, slot, username).filter(Request::isOpen).isPresent()) {
@@ -141,7 +142,7 @@ class PostmortemPanel extends VerticalLayout {
 		if (canRequest) {
 			row.add(start);
 		}
-		service.find(gameId, slot, username).ifPresent(analysis -> row.add(new Button("Spielanalyse", event -> openAnalysis.accept(analysis))));
+		service.find(gameId, slot, username).ifPresent(analysis -> row.add(new Button(t("common.gameAnalysis"), event -> openAnalysis.accept(analysis))));
 		row.add(state);
 		row.setAlignItems(FlexComponent.Alignment.BASELINE);
 		return row;
@@ -175,29 +176,30 @@ class PostmortemPanel extends VerticalLayout {
 	}
 
 	private void showHeader(Postmortem post) {
-		add(new H3(String.format("Post-mortem %s in %s [%d]", post.username(), post.gameName(), post.gameId())));
-		add(new Span(String.format("%s · %s · %d Spieler, %d Züge%s · gewonnen: %s", post.race(), post.outcome(), post.players(),
-				post.turns(), post.turnJoined() > 1 ? ", eingestiegen in Zug " + post.turnJoined() : "",
-				post.winners().isEmpty() ? "unbekannt" : String.join(", ", post.winners()))));
+		add(new H3(t("postmortem.title", post.username(), post.gameName(), post.gameId())));
+		String winners = post.winners().isEmpty() ? t("common.unknown") : String.join(", ", post.winners());
+		add(new Span(post.turnJoined() > 1
+				? t("postmortem.headerJoined", post.race(), data(post.outcome()), post.players(), post.turns(), post.turnJoined(), winners)
+				: t("postmortem.header", post.race(), data(post.outcome()), post.players(), post.turns(), winners)));
 	}
 
 	private void showText(Text text) {
 		if (text == null) {
-			add(new Paragraph("Die Einschätzung fehlt noch, unten stehen schon die Zahlen."));
+			add(new Paragraph(t("postmortem.textMissing")));
 			return;
 		}
 		text.summary().forEach(paragraph -> add(new Paragraph(paragraph)));
-		add(new H4("Wendepunkte"));
+		add(new H4(t("postmortem.turningPoints")));
 		UnorderedList points = new UnorderedList();
 		text.turningPoints().forEach(point -> {
-			Span title = new Span(String.format("Zug %d – %s: ", point.turn(), point.title()));
+			Span title = new Span(t("postmortem.turningPoint", point.turn(), point.title()));
 			title.getStyle().set("font-weight", "600");
 			points.add(new ListItem(title, new Span(point.text())));
 		});
 		add(points);
-		addList("Was gut lief", text.strengths());
-		addList("Was das Spiel gekostet hat", text.mistakes());
-		addList("Fürs nächste Mal", text.lessons());
+		addList(t("postmortem.strengths"), text.strengths());
+		addList(t("postmortem.mistakes"), text.mistakes());
+		addList(t("postmortem.lessons"), text.lessons());
 	}
 
 	private void addList(String title, List<String> entries) {
@@ -207,23 +209,24 @@ class PostmortemPanel extends VerticalLayout {
 	}
 
 	private void showNumbers(Postmortem post) {
-		add(new H4("Verlauf im Vergleich"));
+		add(new H4(t("postmortem.comparison")));
 		Select<String> metric = new Select<>();
-		metric.setLabel("Werte");
+		metric.setLabel(t("common.values"));
 		metric.setItems(METRICS.keySet());
+		metric.setItemLabelGenerator(key -> t(key));
 		VerticalLayout chart = new VerticalLayout();
 		chart.setPadding(false);
 		metric.addValueChangeListener(event -> {
 			chart.removeAll();
 			chart.add(new Html(createChartSvg(post, event.getValue())));
 		});
-		metric.setValue("Planeten");
-		add(metric, chart, new Span("Verglichen wird mit den Siegern und den Hauptgegnern. " + SlotChart.LEGEND));
+		metric.setValue("common.planets");
+		add(metric, chart, new Span(t("postmortem.comparedWith") + " " + SlotChart.legend()));
 
-		add(new H4("Gegner"), createOpponents(post.opponents()));
-		add(new Span(String.format("%d-mal auf Minen gelaufen.", post.mineHits())));
-		add(createDetails(String.format("Verlorene Schiffe (%d)", post.losses().size()), createLosses(post.losses())));
-		add(createDetails(String.format("Planeten gewonnen (%d) und verloren (%d)",
+		add(new H4(t("postmortem.opponents")), createOpponents(post.opponents()));
+		add(new Span(t("postmortem.mineHits", post.mineHits())));
+		add(createDetails(t("postmortem.losses", post.losses().size()), createLosses(post.losses())));
+		add(createDetails(t("postmortem.planetChanges",
 				post.planetChanges().stream().filter(PlanetChange::won).count(),
 				post.planetChanges().stream().filter(change -> !change.won()).count()), createPlanetChanges(post.planetChanges())));
 	}
@@ -240,11 +243,11 @@ class PostmortemPanel extends VerticalLayout {
 					.map(who -> new SlotOccupancy(player.slot(), "", who.username(), "", who.from(), who.to(), who.end())).toList();
 			TreeMap<Integer, Double> values = new TreeMap<>();
 			player.curve().forEach(point -> values.put(point.turn(), METRICS.get(metric).applyAsDouble(point)));
-			return new SlotChart.Line(String.format("Slot %d %s: %s%s", player.slot(), player.race(),
-					stays.isEmpty() ? player.username() : SlotOccupancy.describe(stays), player.winner() ? " (Sieger)" : ""), stays, values);
+			return new SlotChart.Line(t(player.winner() ? "postmortem.winnerLine" : "chart.slotLine", player.slot(), player.race(),
+					stays.isEmpty() ? player.username() : SlotOccupancy.describe(stays)), stays, values);
 		}).toList();
 		// the analysed player is the first line and stands out
-		return SlotChart.createSvg(null, metric, lines, true);
+		return SlotChart.createSvg(null, t(metric), lines, true);
 	}
 
 	private static <T> Grid<T> createGrid(List<T> items) {
@@ -257,23 +260,23 @@ class PostmortemPanel extends VerticalLayout {
 
 	private static Grid<Opponent> createOpponents(List<Opponent> opponents) {
 		Grid<Opponent> grid = createGrid(opponents);
-		grid.addColumn(Opponent::username).setHeader("Spieler").setAutoWidth(true);
-		grid.addColumn(Opponent::race).setHeader("Rasse").setAutoWidth(true);
-		grid.addColumn(Opponent::firstBattleTurn).setHeader("Erster Kampf (Zug)").setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
-		grid.addColumn(Opponent::battles).setHeader("Kämpfe").setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
-		grid.addColumn(Opponent::shipsLost).setHeader("Schiffe verloren").setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
-		grid.addColumn(Opponent::shipsDestroyed).setHeader("Schiffe zerstört").setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
-		grid.addColumn(Opponent::planetsLost).setHeader("Planeten verloren").setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
-		grid.addColumn(Opponent::planetsWon).setHeader("Planeten erobert").setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
+		grid.addColumn(Opponent::username).setHeader(t("common.player")).setAutoWidth(true);
+		grid.addColumn(Opponent::race).setHeader(t("common.race")).setAutoWidth(true);
+		grid.addColumn(Opponent::firstBattleTurn).setHeader(t("postmortem.firstBattle")).setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
+		grid.addColumn(Opponent::battles).setHeader(t("postmortem.battles")).setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
+		grid.addColumn(Opponent::shipsLost).setHeader(t("postmortem.shipsLost")).setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
+		grid.addColumn(Opponent::shipsDestroyed).setHeader(t("postmortem.shipsDestroyed")).setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
+		grid.addColumn(Opponent::planetsLost).setHeader(t("postmortem.planetsLost")).setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
+		grid.addColumn(Opponent::planetsWon).setHeader(t("postmortem.planetsWon")).setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
 		return grid;
 	}
 
 	private static Grid<Loss> createLosses(List<Loss> losses) {
 		Grid<Loss> grid = createGrid(losses);
-		grid.addColumn(Loss::turn).setHeader("Zug").setAutoWidth(true).setFlexGrow(0);
-		grid.addColumn(loss -> loss.hull() + (loss.warship() ? "" : " (Frachter)")).setHeader("Schiff").setAutoWidth(true);
-		grid.addColumn(Loss::cause).setHeader("Ursache").setAutoWidth(true);
-		grid.addColumn(Loss::opponentName).setHeader("Gegner").setAutoWidth(true);
+		grid.addColumn(Loss::turn).setHeader(t("common.turn")).setAutoWidth(true).setFlexGrow(0);
+		grid.addColumn(loss -> loss.warship() ? loss.hull() : t("postmortem.freighter", loss.hull())).setHeader(t("postmortem.ship")).setAutoWidth(true);
+		grid.addColumn(loss -> data(loss.cause())).setHeader(t("postmortem.cause")).setAutoWidth(true);
+		grid.addColumn(Loss::opponentName).setHeader(t("postmortem.opponent")).setAutoWidth(true);
 		return grid;
 	}
 
@@ -286,9 +289,9 @@ class PostmortemPanel extends VerticalLayout {
 				.collect(Collectors.groupingBy(PlanetChange::turn, LinkedHashMap::new, Collectors.toList())).entrySet().stream()
 				.map(entry -> new PlanetTurn(entry.getKey(), names(entry.getValue(), true), names(entry.getValue(), false))).toList());
 		grid.addThemeVariants(GridVariant.LUMO_WRAP_CELL_CONTENT);
-		grid.addColumn(PlanetTurn::turn).setHeader("Zug").setAutoWidth(true).setFlexGrow(0);
-		grid.addColumn(PlanetTurn::won).setHeader("Gewonnen (von)").setFlexGrow(1);
-		grid.addColumn(PlanetTurn::lost).setHeader("Verloren (an)").setFlexGrow(1);
+		grid.addColumn(PlanetTurn::turn).setHeader(t("common.turn")).setAutoWidth(true).setFlexGrow(0);
+		grid.addColumn(PlanetTurn::won).setHeader(t("postmortem.won")).setFlexGrow(1);
+		grid.addColumn(PlanetTurn::lost).setHeader(t("postmortem.lost")).setFlexGrow(1);
 		return grid;
 	}
 

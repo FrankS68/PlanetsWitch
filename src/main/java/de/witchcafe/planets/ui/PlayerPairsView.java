@@ -1,5 +1,8 @@
 package de.witchcafe.planets.ui;
 
+import static de.witchcafe.i18n.Texts.t;
+
+import de.witchcafe.i18n.TranslatedTitle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +25,6 @@ import com.vaadin.flow.data.value.ValueChangeMode;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.Menu;
-import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
 import jakarta.annotation.security.PermitAll;
@@ -36,16 +38,15 @@ import de.witchcafe.planets.PlayerPairService.SharedGame;
  * Query parameters min (default 5) and player preset the filters, e.g. /playerpairs?min=10&player=king
  */
 @Route("playerpairs")
-@PageTitle("Spielerpaare")
 @PermitAll
 @Menu(order = 0, icon = "vaadin:users", title = "Spielerpaare")
-public class PlayerPairsView extends VerticalLayout implements BeforeEnterObserver {
+public class PlayerPairsView extends VerticalLayout implements TranslatedTitle, BeforeEnterObserver {
 
 	private static final int DEFAULT_MIN_GAMES = 5;
 
 	private final PlayerPairService pairService;
-	private final IntegerField minGames = new IntegerField("Mindestens gemeinsame Spiele");
-	private final TextField playerFilter = new TextField("Spieler");
+	private final IntegerField minGames = new IntegerField(t("pairs.minGames"));
+	private final TextField playerFilter = new TextField(t("common.player"));
 	private final Span summary = new Span();
 	private final Grid<PlayerPair> pairGrid = new Grid<>();
 	private final ListDataProvider<PlayerPair> pairs = new ListDataProvider<>(new ArrayList<>());
@@ -59,34 +60,34 @@ public class PlayerPairsView extends VerticalLayout implements BeforeEnterObserv
 		minGames.setStepButtonsVisible(true);
 		minGames.setValue(DEFAULT_MIN_GAMES);
 		minGames.addValueChangeListener(event -> load());
-		playerFilter.setPlaceholder("Name enthält …");
+		playerFilter.setPlaceholder(t("pairs.nameContains"));
 		playerFilter.setClearButtonVisible(true);
 		playerFilter.setValueChangeMode(ValueChangeMode.LAZY);
 		playerFilter.addValueChangeListener(event -> applyFilter());
 		HorizontalLayout filters = new HorizontalLayout(minGames, playerFilter, summary);
 		filters.setAlignItems(FlexComponent.Alignment.BASELINE);
 
-		pairGrid.addColumn(PlayerPair::playerA).setHeader("Spieler A").setSortable(true).setAutoWidth(true);
-		pairGrid.addColumn(PlayerPair::playerB).setHeader("Spieler B").setSortable(true).setAutoWidth(true);
-		pairGrid.addColumn(PlayerPair::games).setHeader("Gemeinsame Spiele").setSortable(true).setAutoWidth(true);
+		pairGrid.addColumn(PlayerPair::playerA).setHeader(t("pairs.playerA")).setSortable(true).setAutoWidth(true);
+		pairGrid.addColumn(PlayerPair::playerB).setHeader(t("pairs.playerB")).setSortable(true).setAutoWidth(true);
+		pairGrid.addColumn(PlayerPair::games).setHeader(t("pairs.sharedGames")).setSortable(true).setAutoWidth(true);
 		pairGrid.addComponentColumn(pair -> new HorizontalLayout(graphButton(pair.playerA(), pair.accountidA()),
-				graphButton(pair.playerB(), pair.accountidB()))).setHeader("Konstellationen").setAutoWidth(true);
+				graphButton(pair.playerB(), pair.accountidB()))).setHeader(t("pairs.constellations")).setAutoWidth(true);
 		pairGrid.addThemeVariants(GridVariant.LUMO_COMPACT, GridVariant.LUMO_ROW_STRIPES);
 		pairGrid.setDataProvider(pairs);
 		pairGrid.asSingleSelect().addValueChangeListener(event -> showGames(event.getValue()));
 		pairGrid.setSizeFull();
 
 		gameGrid.addColumn(game -> game.datecreated() == null ? "" : game.datecreated().substring(0, 10))
-				.setHeader("Erstellt").setAutoWidth(true).setFlexGrow(0);
-		gameGrid.addColumn(game -> String.format("%s [%s]", game.name(), game.gameId())).setHeader("Spiel")
-				.setTooltipGenerator(game -> "Klick öffnet die Details als Tab").setAutoWidth(true);
+				.setHeader(t("common.created")).setAutoWidth(true).setFlexGrow(0);
+		gameGrid.addColumn(game -> String.format("%s [%s]", game.name(), game.gameId())).setHeader(t("common.game"))
+				.setTooltipGenerator(game -> t("pairs.clickHint")).setAutoWidth(true);
 		gameGrid.addItemClickListener(event -> analysisTabs.openGame(event.getItem().gameId(), event.getItem().name()));
-		gameGrid.addColumn(SharedGame::statusname).setHeader("Status").setAutoWidth(true);
-		gameGrid.addColumn(SharedGame::turn).setHeader("Zug").setAutoWidth(true);
-		gameGrid.addColumn(game -> PlayerMatrixPanel.race(game.raceA())).setHeader("Rasse A").setAutoWidth(true);
-		gameGrid.addColumn(SharedGame::finishrankA).setHeader("Platz A").setAutoWidth(true);
-		gameGrid.addColumn(game -> PlayerMatrixPanel.race(game.raceB())).setHeader("Rasse B").setAutoWidth(true);
-		gameGrid.addColumn(SharedGame::finishrankB).setHeader("Platz B").setAutoWidth(true);
+		gameGrid.addColumn(SharedGame::statusname).setHeader(t("common.status")).setAutoWidth(true);
+		gameGrid.addColumn(SharedGame::turn).setHeader(t("common.turn")).setAutoWidth(true);
+		gameGrid.addColumn(game -> PlayerMatrixPanel.race(game.raceA())).setHeader(t("pairs.raceA")).setAutoWidth(true);
+		gameGrid.addColumn(SharedGame::finishrankA).setHeader(t("pairs.rankA")).setAutoWidth(true);
+		gameGrid.addColumn(game -> PlayerMatrixPanel.race(game.raceB())).setHeader(t("pairs.raceB")).setAutoWidth(true);
+		gameGrid.addColumn(SharedGame::finishrankB).setHeader(t("pairs.rankB")).setAutoWidth(true);
 		gameGrid.addThemeVariants(GridVariant.LUMO_COMPACT);
 		gameGrid.setSizeFull();
 
@@ -97,7 +98,7 @@ public class PlayerPairsView extends VerticalLayout implements BeforeEnterObserv
 		split.setSplitterPosition(60);
 		split.setSizeFull();
 
-		add(filters, new Span("Zählt nur Spieler, die in der Datenbank geladen sind."), split);
+		add(filters, new Span(t("pairs.onlyLoaded")), split);
 		setSizeFull();
 		showGames(null);
 	}
@@ -141,17 +142,17 @@ public class PlayerPairsView extends VerticalLayout implements BeforeEnterObserv
 		pairs.setFilter(pair -> filter.isEmpty() || pair.playerA().toLowerCase().contains(filter)
 				|| pair.playerB().toLowerCase().contains(filter));
 		long shown = pairs.size(new Query<>());
-		summary.setText(String.format("%d Paare", shown));
+		summary.setText(t("pairs.count", shown));
 	}
 
 	private void showGames(PlayerPair pair) {
 		if (pair == null) {
-			gamesTitle.setText("Paar auswählen, um die gemeinsamen Spiele zu sehen");
+			gamesTitle.setText(t("pairs.select"));
 			gameGrid.setItems(List.of());
 			return;
 		}
 		List<SharedGame> games = pairService.findSharedGames(pair);
-		gamesTitle.setText(String.format("%s & %s – %d gemeinsame Spiele", pair.playerA(), pair.playerB(), games.size()));
+		gamesTitle.setText(t("pairs.gamesTitle", pair.playerA(), pair.playerB(), games.size()));
 		gameGrid.setItems(games);
 	}
 }

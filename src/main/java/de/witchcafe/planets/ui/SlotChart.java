@@ -1,5 +1,7 @@
 package de.witchcafe.planets.ui;
 
+import static de.witchcafe.i18n.Texts.t;
+
 import java.awt.BasicStroke;
 import java.awt.Font;
 import java.awt.Rectangle;
@@ -28,7 +30,6 @@ import de.witchcafe.planets.SlotSeries;
  */
 final class SlotChart {
 
-	static final String LEGEND = "Punkt mit Name: Ab hier spielt jemand anderes den Slot. Gestrichelt: Slot unbesetzt.";
 	private static final int WIDTH = 1200;
 	private static final int HEIGHT = 600;
 	private static final Shape DOT = new Ellipse2D.Double(-5, -5, 10, 10);
@@ -38,8 +39,8 @@ final class SlotChart {
 
 		static Line of(SlotSeries series) {
 			String players = SlotOccupancy.describe(series.stays());
-			return new Line(String.format("Slot %d %s: %s", series.slot(), PlayerMatrixPanel.race(series.raceid()),
-					players.isEmpty() ? "unbesetzt" : players), series.stays(), series.values());
+			return new Line(t("chart.slotLine", series.slot(), PlayerMatrixPanel.race(series.raceid()),
+					players.isEmpty() ? t("common.vacant") : players), series.stays(), series.values());
 		}
 
 		private int turn(int item) {
@@ -60,6 +61,10 @@ final class SlotChart {
 	private SlotChart() {
 	}
 
+	static String legend() {
+		return t("chart.legend");
+	}
+
 	/** @param highlight draws the first line thicker */
 	static String createSvg(String title, String valueLabel, List<Line> lines, boolean highlight) {
 		XYSeriesCollection dataset = new XYSeriesCollection();
@@ -68,7 +73,7 @@ final class SlotChart {
 			line.values().forEach(series::add);
 			dataset.addSeries(series);
 		});
-		JFreeChart chart = ChartFactory.createXYLineChart(title, "Zug", valueLabel, dataset);
+		JFreeChart chart = ChartFactory.createXYLineChart(title, t("common.turn"), valueLabel, dataset);
 		XYLineAndShapeRenderer renderer = new XYLineAndShapeRenderer(true, true) {
 			@Override
 			public Stroke getItemStroke(int row, int item) {
@@ -101,6 +106,7 @@ final class SlotChart {
 			}
 		}
 		SVGGraphics2D g2 = new SVGGraphics2D(WIDTH, HEIGHT);
+		ChartLocale.apply(chart);
 		chart.draw(g2, new Rectangle(WIDTH, HEIGHT));
 		return String.format("<div class=\"chart\" style=\"width:100%%;max-width:%dpx\">%s</div>", WIDTH,
 				g2.getSVGElement(null, false, new ViewBox(0, 0, WIDTH, HEIGHT), null, null));

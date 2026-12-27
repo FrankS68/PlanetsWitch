@@ -1,5 +1,10 @@
 package de.witchcafe.base.ui;
 
+import static de.witchcafe.i18n.Texts.t;
+
+import de.witchcafe.i18n.Texts;
+import de.witchcafe.i18n.TranslatedTitle;
+import de.witchcafe.i18n.Language;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.HasElement;
 import com.vaadin.flow.component.UI;
@@ -13,6 +18,7 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.Scroller;
+import com.vaadin.flow.component.select.Select;
 import com.vaadin.flow.component.sidenav.SideNav;
 import com.vaadin.flow.component.splitlayout.SplitLayout;
 import com.vaadin.flow.component.sidenav.SideNavItem;
@@ -20,6 +26,7 @@ import com.vaadin.flow.router.AfterNavigationEvent;
 import com.vaadin.flow.router.AfterNavigationObserver;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
+import com.vaadin.flow.router.HasDynamicTitle;
 import com.vaadin.flow.router.Layout;
 import com.vaadin.flow.server.menu.MenuConfiguration;
 import com.vaadin.flow.server.menu.MenuEntry;
@@ -33,6 +40,10 @@ import de.witchcafe.help.Help;
 import de.witchcafe.help.HelpDialog;
 import de.witchcafe.planets.ui.AnalysisTabs;
 import jakarta.annotation.security.PermitAll;
+
+import java.util.Locale;
+
+import org.springframework.util.StringUtils;
 
 import static com.vaadin.flow.theme.lumo.LumoUtility.*;
 
@@ -57,6 +68,7 @@ public final class MainLayout extends AppLayout implements BeforeEnterObserver, 
         setPrimarySection(Section.DRAWER);
         addToDrawer(createHeader(), new Scroller(createSideNav()));
         currentUser.get().ifPresent(user -> addToDrawer(createHelpButtons(user, wishService)));
+        addToDrawer(createLanguageSelect());
         currentUser.get().ifPresent(user -> addToDrawer(createUserFooter(user, authenticationContext)));
         addToNavbar(new DrawerToggle(), createNavbarTitle(), analysesButton);
         split.addClassName("analysis-split");
@@ -77,14 +89,14 @@ public final class MainLayout extends AppLayout implements BeforeEnterObserver, 
 
     @Override
     public void afterNavigation(AfterNavigationEvent event) {
-        viewTitle.setText(MenuConfiguration.getPageHeader(routeContent).orElse(""));
+        viewTitle.setText(routeContent instanceof HasDynamicTitle view ? view.getPageTitle() : "");
     }
 
     private void showAnalyses(boolean show) {
         showAnalyses = show && analysisTabs.hasTabs();
         split.setClassName("show-analyses", showAnalyses);
         analysesButton.setVisible(analysisTabs.hasTabs());
-        analysesButton.setText(showAnalyses ? "Zurück" : "Analysen");
+        analysesButton.setText(showAnalyses ? t("layout.back") : t("layout.analyses"));
         analysesButton.setIcon((showAnalyses ? VaadinIcon.ARROW_LEFT : VaadinIcon.TABS).create());
     }
 
@@ -144,11 +156,11 @@ public final class MainLayout extends AppLayout implements BeforeEnterObserver, 
 
     /** help for the current page and wishes; in the drawer because the bar is hidden in wide windows */
     private Div createHelpButtons(AppUserInfo user, WishService wishService) {
-        var help = new Button("Wie geht das?", VaadinIcon.QUESTION_CIRCLE_O.create(), e -> {
+        var help = new Button(t("layout.help"), VaadinIcon.QUESTION_CIRCLE_O.create(), e -> {
             closeOverlay();
-            new HelpDialog(Help.bundled(), UI.getCurrent().getInternals().getActiveViewLocation().getPath()).open();
+            new HelpDialog(Help.bundled(Texts.locale()), UI.getCurrent().getInternals().getActiveViewLocation().getPath()).open();
         });
-        var wish = new Button("Das ist doof", VaadinIcon.THUMBS_DOWN_O.create(), e -> {
+        var wish = new Button(t("layout.wish"), VaadinIcon.THUMBS_DOWN_O.create(), e -> {
             closeOverlay();
             String page = "/" + UI.getCurrent().getInternals().getActiveViewLocation().getPathWithQueryParameters();
             new WishDialog(wishService,
@@ -171,9 +183,30 @@ public final class MainLayout extends AppLayout implements BeforeEnterObserver, 
         }
     }
 
+    /** each language in its own words, so everybody finds back */
+    private Div createLanguageSelect() {
+        var language = new Select<Locale>();
+        language.setItems(Texts.LOCALES);
+        language.setItemLabelGenerator(locale -> StringUtils.capitalize(locale.getDisplayLanguage(locale)));
+        language.setValue(Texts.locale());
+        language.setAriaLabel(t("layout.language"));
+        language.setPrefixComponent(VaadinIcon.GLOBE.create());
+        language.setWidthFull();
+        language.addValueChangeListener(event -> {
+            if (event.isFromClient() && event.getValue() != null) {
+                Language.change(event.getValue());
+            }
+        });
+
+        var row = new Div(language);
+        // inline: the Lumo utility classes are not loaded in this app
+        row.getStyle().set("padding", "var(--lumo-space-s) var(--lumo-space-m) 0");
+        return row;
+    }
+
     private Div createUserFooter(AppUserInfo user, AuthenticationContext authenticationContext) {
         var name = new Span(user.getFullName());
-        var logout = new Button("Abmelden", VaadinIcon.SIGN_OUT.create(), e -> authenticationContext.logout());
+        var logout = new Button(t("layout.logout"), VaadinIcon.SIGN_OUT.create(), e -> authenticationContext.logout());
         logout.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
 
         var footer = new Div(name, logout);
@@ -191,10 +224,13 @@ public final class MainLayout extends AppLayout implements BeforeEnterObserver, 
     }
 
     private SideNavItem createSideNavItem(MenuEntry menuEntry) {
+        // the title in @Menu is only the German one
+        String title = TranslatedTitle.class.isAssignableFrom(menuEntry.menuClass())
+                ? TranslatedTitle.of(menuEntry.menuClass()) : menuEntry.title();
         if (menuEntry.icon() != null) {
-            return new SideNavItem(menuEntry.title(), menuEntry.path(), new Icon(menuEntry.icon()));
+            return new SideNavItem(title, menuEntry.path(), new Icon(menuEntry.icon()));
         } else {
-            return new SideNavItem(menuEntry.title(), menuEntry.path());
+            return new SideNavItem(title, menuEntry.path());
         }
     }
 }

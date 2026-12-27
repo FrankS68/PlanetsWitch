@@ -1,5 +1,7 @@
 package de.witchcafe.planets.ui;
 
+import static de.witchcafe.i18n.Texts.t;
+
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -17,9 +19,10 @@ import com.google.gson.JsonParser;
 public class GraphFilter {
 
 	public enum Junction {
-		AND("UND"), OR("ODER");
+		AND("filter.and"), OR("filter.or");
 
-		final String caption;
+		/** key of the text */
+		private final String caption;
 
 		Junction(String caption) {
 			this.caption = caption;
@@ -27,15 +30,16 @@ public class GraphFilter {
 
 		@Override
 		public String toString() {
-			return caption;
+			return t(caption);
 		}
 	}
 
 	public enum Target {
-		START("n", "Knoten"), NEIGHBOUR("m", "Nachbar");
+		START("n", "filter.node"), NEIGHBOUR("m", "filter.neighbour");
 
 		final String variable;
-		final String caption;
+		/** key of the text */
+		private final String caption;
 
 		Target(String variable, String caption) {
 			this.variable = variable;
@@ -44,7 +48,7 @@ public class GraphFilter {
 
 		@Override
 		public String toString() {
-			return caption;
+			return t(caption);
 		}
 	}
 
@@ -120,7 +124,7 @@ public class GraphFilter {
 
 		@Override
 		public String describe() {
-			return junction.caption;
+			return junction.toString();
 		}
 	}
 
@@ -189,9 +193,9 @@ public class GraphFilter {
 		@Override
 		public String describe() {
 			if (isBlank(label) && isBlank(property)) {
-				return target.caption + ": alle";
+				return t("filter.everything", target);
 			}
-			String text = target.caption + ": " + (isBlank(label) ? "*" : label);
+			String text = target + ": " + (isBlank(label) ? "*" : label);
 			if (!isBlank(property)) {
 				text += "." + property + " " + operator.cypher + " " + (value == null ? "" : value);
 			}

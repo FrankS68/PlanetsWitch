@@ -1,5 +1,7 @@
 package de.witchcafe.feedback;
 
+import static de.witchcafe.i18n.Texts.t;
+
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Paragraph;
@@ -16,14 +18,12 @@ import de.witchcafe.feedback.VikunjaClient.VikunjaException;
 /** Where "Das ist doof" sends the wishes, for admins. The stored token is never shown again. */
 public class VikunjaPanel extends VerticalLayout {
 
-    static final String SAVED = "gespeichert – leer lassen, um ihn zu behalten";
-
-    final TextField url = new TextField("Vikunja-Adresse");
-    final TextField project = new TextField("Projekt");
-    final PasswordField token = new PasswordField("API-Token");
-    final Button forget = new Button("Token löschen");
-    final Button test = new Button("Verbindung testen");
-    final Button save = new Button("Speichern");
+    final TextField url = new TextField(t("vikunja.address"));
+    final TextField project = new TextField(t("vikunja.project"));
+    final PasswordField token = new PasswordField(t("vikunja.token"));
+    final Button forget = new Button(t("vikunja.forget"));
+    final Button test = new Button(t("vikunja.test"));
+    final Button save = new Button(t("common.save"));
 
     private final WishService wishes;
 
@@ -32,16 +32,14 @@ public class VikunjaPanel extends VerticalLayout {
         setMaxWidth("640px");
         VikunjaSettings settings = wishes.settings();
 
-        Paragraph intro = new Paragraph("Der Knopf „Das ist doof“ unten im Menü legt Wünsche der Benutzer als "
-                + "Aufgabe in einem Vikunja-Projekt an. Ohne Vikunja bleiben sie nur in der App, unter „Meine Wünsche“.");
+        Paragraph intro = new Paragraph(t("vikunja.intro"));
 
         url.setWidthFull();
         url.setPlaceholder("https://vikunja.fritz.box");
         url.setValue(settings.getBaseUrl());
         project.setWidthFull();
-        project.setPlaceholder("15 oder die Adresse des Projekts");
-        project.setHelperText("Nummer oder einfach die Adresse des Projekts aus dem Browser einfügen: "
-                + "…/projects/15/61 → 15 (die zweite Zahl ist nur die Ansicht)");
+        project.setPlaceholder(t("vikunja.projectPlaceholder"));
+        project.setHelperText(t("vikunja.projectHelper"));
         if (settings.getProjectId() != null) project.setValue(settings.getProjectId().toString());
         // pasted address of the project: take the number and, if missing, the address of Vikunja from it
         project.addValueChangeListener(e -> {
@@ -49,7 +47,7 @@ public class VikunjaPanel extends VerticalLayout {
             Long id = WishService.projectId(link);
             if (id == null) {
                 project.setInvalid(!link.isBlank());
-                project.setErrorMessage("Nummer des Projekts oder seine Adresse, z. B. …/projects/15/61");
+                project.setErrorMessage(t("vikunja.projectInvalid"));
                 return;
             }
             project.setInvalid(false);
@@ -62,10 +60,9 @@ public class VikunjaPanel extends VerticalLayout {
         token.setRevealButtonVisible(false);
         // otherwise browsers like to fill in a stored password
         token.setAutocomplete(Autocomplete.NEW_PASSWORD);
-        token.setHelperText("In Vikunja unter Einstellungen → API-Tokens anlegen (beginnt mit „tk_“), mit den "
-                + "Rechten „" + VikunjaClient.RIGHT_PROJECT + "“, „" + VikunjaClient.RIGHT_TASK + "“ und, für den "
-                + "Stand unter „Meine Wünsche“, „" + VikunjaClient.RIGHT_STATUS + "“. Bleibt nur in der Datenbank dieses Servers.");
-        token.setPlaceholder(settings.hasApiToken() ? SAVED : "");
+        token.setHelperText(t("vikunja.tokenHelper", VikunjaClient.RIGHT_PROJECT, VikunjaClient.RIGHT_TASK,
+                VikunjaClient.RIGHT_STATUS));
+        token.setPlaceholder(settings.hasApiToken() ? t("vikunja.tokenSaved") : "");
 
         forget.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_ERROR, ButtonVariant.LUMO_SMALL);
         forget.setVisible(settings.hasApiToken());
@@ -73,7 +70,7 @@ public class VikunjaPanel extends VerticalLayout {
             wishes.forgetToken();
             token.setPlaceholder("");
             forget.setVisible(false);
-            Notification.show("Token gelöscht", 2000, Notification.Position.BOTTOM_START);
+            Notification.show(t("vikunja.tokenDeleted"), 2000, Notification.Position.BOTTOM_START);
         });
 
         test.addClickListener(e -> test());
@@ -90,7 +87,7 @@ public class VikunjaPanel extends VerticalLayout {
     private void test() {
         try {
             String title = wishes.test(url.getValue(), projectId(), token.getValue());
-            Notification.show("Verbunden: Projekt „" + title + "“", 4000, Notification.Position.BOTTOM_START)
+            Notification.show(t("vikunja.connected", title), 4000, Notification.Position.BOTTOM_START)
                     .addThemeVariants(NotificationVariant.LUMO_SUCCESS);
         } catch (VikunjaException ex) {
             Notification.show(ex.getMessage(), 8000, Notification.Position.MIDDLE)
@@ -101,10 +98,10 @@ public class VikunjaPanel extends VerticalLayout {
     private void save() {
         VikunjaSettings saved = wishes.save(url.getValue(), projectId(), token.getValue());
         token.clear();
-        token.setPlaceholder(saved.hasApiToken() ? SAVED : "");
+        token.setPlaceholder(saved.hasApiToken() ? t("vikunja.tokenSaved") : "");
         forget.setVisible(saved.hasApiToken());
-        Notification.show(saved.isComplete() ? "Gespeichert" : "Gespeichert – es fehlt noch "
-                + (saved.getBaseUrl().isBlank() ? "die Adresse" : saved.getProjectId() == null ? "das Projekt" : "der Token"),
+        Notification.show(t(saved.isComplete() ? "vikunja.saved" : saved.getBaseUrl().isBlank() ? "vikunja.addressMissing"
+                : saved.getProjectId() == null ? "vikunja.projectMissing" : "vikunja.tokenMissing"),
                 3000, Notification.Position.BOTTOM_START);
     }
 }

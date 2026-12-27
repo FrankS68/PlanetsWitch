@@ -1,5 +1,6 @@
 package de.witchcafe.planets;
 
+import de.witchcafe.i18n.TextException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,7 +42,7 @@ public class PlayerMatrixService {
 	public PlayerMatrix load(String gameId, BiConsumer<Integer, Integer> progress) {
 		LinkedTreeMap<String, Object> info = fetch(template.loadGameInfo(gameId));
 		if (!(info.get("game") instanceof Map<?, ?> game) || !(info.get("players") instanceof List<?> slots)) {
-			throw new IllegalArgumentException(String.format("Kein Spiel mit ID %s gefunden", gameId));
+			throw new TextException("matrix.gameNotFound", gameId);
 		}
 		Map<Integer, List<SlotOccupancy>> occupancies = SlotOccupancy.parse(info, turn -> {
 			try {
@@ -134,7 +135,7 @@ public class PlayerMatrixService {
 		LinkedTreeMap<String, Object> result = new Gson().fromJson(new String(template.getBytesFromUrl(url),
 				StandardCharsets.UTF_8), LinkedTreeMap.class);
 		if (result == null) {
-			throw new IllegalStateException("Leere Antwort von planets.nu");
+			throw new TextException("matrix.emptyAnswer");
 		}
 		return result;
 	}

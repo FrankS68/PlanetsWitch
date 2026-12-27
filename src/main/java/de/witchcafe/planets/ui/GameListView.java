@@ -1,5 +1,8 @@
 package de.witchcafe.planets.ui;
 
+import static de.witchcafe.i18n.Texts.t;
+
+import de.witchcafe.i18n.TranslatedTitle;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -22,7 +25,6 @@ import com.vaadin.flow.function.SerializableFunction;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.Menu;
-import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import jakarta.annotation.security.PermitAll;
 import com.vaadin.flow.theme.lumo.LumoUtility;
@@ -33,11 +35,10 @@ import de.witchcafe.planets.Game;
 import de.witchcafe.planets.GamesService;
 
 @Route("Games")
-@PageTitle("Game List")
 @PermitAll
 
 @Menu(order = 0, icon = "vaadin:clipboard-check", title = "Game List")
-class GameListView extends Main implements BeforeEnterObserver {
+class GameListView extends Main implements TranslatedTitle, BeforeEnterObserver {
 
     private final GamesService gamesService;
 
@@ -53,6 +54,8 @@ class GameListView extends Main implements BeforeEnterObserver {
         this.gamesService = gamesService;
 
         gameGrid = new Grid<>(Game.class);
+        List.of("datecreated", "name", "statusname", "turn")
+        		.forEach(key -> gameGrid.getColumnByKey(key).setHeader(t("gameList." + key)));
         gameGrid.getColumnByKey("events").setVisible(false);
         gameGrid.getColumnByKey("scores").setVisible(false);
         gameGrid.getColumnByKey("scoresLoaded").setVisible(false);
@@ -120,13 +123,13 @@ class GameListView extends Main implements BeforeEnterObserver {
             Button deleteBtn = new Button(new Icon(VaadinIcon.TRASH));
             deleteBtn.addThemeVariants(ButtonVariant.LUMO_ERROR);
             deleteBtn.addClickListener(e -> System.out.println(item.getGameId()+"\t"+item.getName()));
-			Button detailsLink = new Button("Game Details",
+			Button detailsLink = new Button(t("gameList.details"),
 					event -> analysisTabs.openGame(item.getGameId(), item.getName()));
 			detailsLink.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
 			actions.add(detailsLink, editBtn, deleteBtn);
             
             return actions;
-        }).setHeader("Optionen").setFlexGrow(0).setWidth("17rem");
+        }).setHeader(t("gameList.options")).setFlexGrow(0).setWidth("17rem");
         NarrowScreen.hideColumns(gameGrid, List.of(options, gameGrid.getColumnByKey("datecreated")));
         // the names need most of the little room
         NarrowScreen.observe(gameGrid, narrow -> gameGrid.getColumnByKey("name").setFlexGrow(narrow ? 6 : 1));
@@ -137,7 +140,7 @@ class GameListView extends Main implements BeforeEnterObserver {
         addClassNames(LumoUtility.BoxSizing.BORDER, LumoUtility.Display.FLEX, LumoUtility.FlexDirection.COLUMN,
                 LumoUtility.Padding.MEDIUM, LumoUtility.Gap.SMALL);
 
-        add(new ViewToolbar("Game List", ViewToolbar.group(getSearchField())));
+        add(new ViewToolbar(getPageTitle(), ViewToolbar.group(getSearchField())));
         add(filterInfo, gameGrid);
     }
 
@@ -148,8 +151,8 @@ class GameListView extends Main implements BeforeEnterObserver {
         filterInfo.removeAll();
         filterInfo.setVisible(playerFilter != null);
         if (playerFilter != null) {
-        	filterInfo.add(new Span(String.format("Spiele von %s", name == null ? playerFilter : name)),
-        			new Anchor("Games", "alle Spiele anzeigen"));
+        	filterInfo.add(new Span(t("gameList.gamesOf", name == null ? playerFilter : name)),
+        			new Anchor("Games", t("gameList.showAll")));
         }
     }
     
@@ -166,7 +169,7 @@ class GameListView extends Main implements BeforeEnterObserver {
 	private TextField getSearchField() {
 		// Das Suchfeld erstellen
 		TextField searchField = new TextField();
-		searchField.setPlaceholder("Suche nach Name oder Typ...");
+		searchField.setPlaceholder(t("common.searchNameOrType"));
 		searchField.setPrefixComponent(new Icon(VaadinIcon.SEARCH));
 		searchField.setClearButtonVisible(true); // Erlaubt schnelles Löschen der Suche
 		searchField.setValueChangeMode(ValueChangeMode.EAGER); // Filtert sofort beim Tippen

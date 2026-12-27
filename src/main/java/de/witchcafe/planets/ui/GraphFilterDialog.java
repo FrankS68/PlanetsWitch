@@ -1,5 +1,7 @@
 package de.witchcafe.planets.ui;
 
+import static de.witchcafe.i18n.Texts.t;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -49,13 +51,13 @@ public class GraphFilterDialog extends Dialog {
 	private final TreeGrid<Node> tree = new TreeGrid<>();
 	private final VerticalLayout editor = new VerticalLayout();
 	private final TextArea cypherArea = new TextArea("Cypher");
-	private final Span customHint = new Span("Von Hand geändert – folgt nicht mehr dem Baum");
-	private final Button deleteButton = new Button("Löschen");
+	private final Span customHint = new Span(t("filter.customHint"));
+	private final Button deleteButton = new Button(t("filter.delete"));
 	private final TextField searchName = new TextField();
-	private final Checkbox publicSearch = new Checkbox("Öffentlich");
+	private final Checkbox publicSearch = new Checkbox(t("filter.public"));
 	private final Span searchHint = new Span();
-	private final Button saveSearch = new Button("Speichern", e -> saveSearch());
-	private final Button deleteSearch = new Button("Suche löschen", e -> deleteSearch());
+	private final Button saveSearch = new Button(t("common.save"), e -> saveSearch());
+	private final Button deleteSearch = new Button(t("filter.deleteSearch"), e -> deleteSearch());
 	private final SavedSearchService savedSearchService;
 	private final SavedSearchService.User user;
 	private final Runnable savedSearchesChanged;
@@ -70,17 +72,17 @@ public class GraphFilterDialog extends Dialog {
 		this.savedSearchService = savedSearchService;
 		this.user = user;
 		this.savedSearchesChanged = savedSearchesChanged;
-		setHeaderTitle("Filter");
+		setHeaderTitle(t("filter.title"));
 		setWidth("1100px");
 		setDraggable(true);
 		setResizable(true);
 
-		tree.addHierarchyColumn(Node::describe).setHeader("Bedingungen");
+		tree.addHierarchyColumn(Node::describe).setHeader(t("filter.conditions"));
 		tree.setHeight("320px");
 		tree.asSingleSelect().addValueChangeListener(e -> showEditor(e.getValue()));
 
-		Button addCondition = new Button("+ Bedingung", e -> addToSelectedGroup(new Condition("Player", "name", Operator.EQUALS, "")));
-		Button addGroup = new Button("+ Gruppe", e -> addToSelectedGroup(new Group(Junction.AND)));
+		Button addCondition = new Button(t("filter.addCondition"), e -> addToSelectedGroup(new Condition("Player", "name", Operator.EQUALS, "")));
+		Button addGroup = new Button(t("filter.addGroup"), e -> addToSelectedGroup(new Group(Junction.AND)));
 		deleteButton.addThemeVariants(ButtonVariant.LUMO_ERROR);
 		deleteButton.addClickListener(e -> deleteSelected());
 		deleteButton.setEnabled(false);
@@ -108,12 +110,12 @@ public class GraphFilterDialog extends Dialog {
 		customHint.getStyle().set("color", "var(--lumo-error-text-color)");
 		customHint.setVisible(false);
 
-		searchName.setPlaceholder("Name der Suche");
+		searchName.setPlaceholder(t("filter.searchName"));
 		searchName.setValueChangeMode(ValueChangeMode.EAGER);
 		deleteSearch.addThemeVariants(ButtonVariant.LUMO_ERROR, ButtonVariant.LUMO_TERTIARY);
 		updateSearchButtons();
 		searchName.addValueChangeListener(e -> updateSearchButtons());
-		publicSearch.setTooltipText("Öffentliche Suchen sehen alle Benutzer, die übrigen nur du");
+		publicSearch.setTooltipText(t("filter.publicHint"));
 		publicSearch.addValueChangeListener(e -> updateSearchButtons());
 		searchHint.getStyle().set("color", "var(--lumo-secondary-text-color)");
 		HorizontalLayout saveRow = new HorizontalLayout(searchName, publicSearch, saveSearch, deleteSearch, searchHint);
@@ -123,10 +125,10 @@ public class GraphFilterDialog extends Dialog {
 		content.setPadding(false);
 		add(content);
 
-		Button regenerate = new Button("Aus Baum erzeugen", e -> useTree());
-		Button apply = new Button("Anwenden", e -> applyCypher.accept(custom ? customCypher() : filter.toCypher()));
+		Button regenerate = new Button(t("filter.fromTree"), e -> useTree());
+		Button apply = new Button(t("filter.apply"), e -> applyCypher.accept(custom ? customCypher() : filter.toCypher()));
 		apply.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-		getFooter().add(regenerate, new Button("Schließen", e -> close()), apply);
+		getFooter().add(regenerate, new Button(t("common.close"), e -> close()), apply);
 
 		refresh();
 	}
@@ -158,11 +160,11 @@ public class GraphFilterDialog extends Dialog {
 		}
 		savedSearchService.save(user, name, isPublic, filter.toJson(), custom ? customCypher() : null);
 		if (!isPublic && savedSearchService.find(user, name, true).isPresent()) {
-			Notification.show("Suche „" + name + "“ privat gespeichert. Die öffentliche Suche mit diesem Namen gibt es weiterhin.",
+			Notification.show(t("filter.savedBesidePublic", name),
 					8000, Notification.Position.BOTTOM_START);
 		}
 		else {
-			Notification.show("Suche „" + name + "“ " + (isPublic ? "öffentlich" : "privat") + " gespeichert");
+			Notification.show(t(isPublic ? "filter.savedPublic" : "filter.savedPrivate", name));
 		}
 		searchName.setValue(name);
 		updateSearchButtons();
@@ -176,7 +178,7 @@ public class GraphFilterDialog extends Dialog {
 		saveSearch.setEnabled(!name.isEmpty() && canSave);
 		deleteSearch.setEnabled(savedSearchService.find(user, name, publicSearch.getValue())
 				.filter(search -> SavedSearchService.mayChange(user, search)).isPresent());
-		searchHint.setText(canSave ? "" : "Diese öffentliche Suche gehört jemand anderem");
+		searchHint.setText(canSave ? "" : t("filter.belongsToOther"));
 	}
 
 	private void deleteSearch() {
@@ -184,7 +186,7 @@ public class GraphFilterDialog extends Dialog {
 		SavedSearch search = savedSearchService.find(user, name, publicSearch.getValue()).orElse(null);
 		if (search != null && SavedSearchService.mayChange(user, search)) {
 			savedSearchService.delete(user, search);
-			Notification.show("Suche „" + name + "“ gelöscht");
+			Notification.show(t("filter.deleted", name));
 			searchName.clear();
 			savedSearchesChanged.run();
 		}
@@ -260,7 +262,7 @@ public class GraphFilterDialog extends Dialog {
 		deleteButton.setEnabled(node != null && node.getParent() != null);
 		if (node instanceof Group group) {
 			Select<Junction> junction = new Select<>();
-			junction.setLabel("Verknüpfung");
+			junction.setLabel(t("filter.junction"));
 			junction.setItems(Junction.values());
 			junction.setValue(group.getJunction());
 			junction.addValueChangeListener(e -> {
@@ -270,7 +272,7 @@ public class GraphFilterDialog extends Dialog {
 			editor.add(junction);
 		} else if (node instanceof Condition condition) {
 			Select<Target> target = new Select<>();
-			target.setLabel("Gilt für");
+			target.setLabel(t("filter.appliesTo"));
 			target.setItems(Target.values());
 			target.setValue(condition.getTarget());
 			target.addValueChangeListener(e -> {
@@ -278,14 +280,14 @@ public class GraphFilterDialog extends Dialog {
 				changed(condition);
 			});
 
-			ComboBox<String> property = comboBox("Eigenschaft (leer = nur Label)");
+			ComboBox<String> property = comboBox(t("filter.property"));
 			setItemsWith(property, propertiesOf(condition.getLabel()), condition.getProperty());
 			property.addValueChangeListener(e -> {
 				condition.setProperty(e.getValue());
 				changed(condition);
 			});
 
-			ComboBox<String> label = comboBox("Label (leer = beliebig)");
+			ComboBox<String> label = comboBox(t("filter.label"));
 			setItemsWith(label, List.copyOf(PROPERTIES.keySet()), condition.getLabel());
 			label.addValueChangeListener(e -> {
 				condition.setLabel(e.getValue());
@@ -294,7 +296,7 @@ public class GraphFilterDialog extends Dialog {
 			});
 
 			Select<Operator> operator = new Select<>();
-			operator.setLabel("Operator");
+			operator.setLabel(t("filter.operator"));
 			operator.setItems(Operator.values());
 			operator.setValue(condition.getOperator());
 			operator.addValueChangeListener(e -> {
@@ -302,7 +304,7 @@ public class GraphFilterDialog extends Dialog {
 				changed(condition);
 			});
 
-			TextField value = new TextField("Wert (bei IN mit Komma getrennt)");
+			TextField value = new TextField(t("filter.value"));
 			value.setValue(condition.getValue() == null ? "" : condition.getValue());
 			value.setValueChangeMode(ValueChangeMode.EAGER);
 			value.addValueChangeListener(e -> {

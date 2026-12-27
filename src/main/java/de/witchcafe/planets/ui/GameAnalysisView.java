@@ -1,5 +1,8 @@
 package de.witchcafe.planets.ui;
 
+import static de.witchcafe.i18n.Texts.t;
+
+import de.witchcafe.i18n.TranslatedTitle;
 import java.util.List;
 
 import com.vaadin.flow.component.grid.Grid;
@@ -9,7 +12,6 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.Menu;
-import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import jakarta.annotation.security.PermitAll;
 
@@ -23,10 +25,9 @@ import de.witchcafe.planets.GameAnalysisService;
  * e.g. /analysis?game=633782&slot=7
  */
 @Route("analysis")
-@PageTitle("Spielanalyse")
 @PermitAll
 @Menu(order = 0, icon = "vaadin:line-chart", title = "Spielanalyse")
-public class GameAnalysisView extends VerticalLayout implements BeforeEnterObserver {
+public class GameAnalysisView extends VerticalLayout implements TranslatedTitle, BeforeEnterObserver {
 
 	private final GameAnalysisService analysisService;
 	private final AnalysisTabs analysisTabs;
@@ -36,19 +37,19 @@ public class GameAnalysisView extends VerticalLayout implements BeforeEnterObser
 	GameAnalysisView(GameAnalysisService analysisService, AnalysisTabs analysisTabs) {
 		this.analysisService = analysisService;
 		this.analysisTabs = analysisTabs;
-		Grid.Column<GameAnalysis> id = grid.addColumn(GameAnalysis::gameId).setHeader("Spiel-ID").setAutoWidth(true).setFlexGrow(0).setSortable(true);
-		grid.addColumn(GameAnalysis::gameName).setHeader("Spiel").setAutoWidth(true).setSortable(true);
-		grid.addColumn(GameAnalysis::username).setHeader("Topofficer").setAutoWidth(true).setSortable(true);
-		grid.addColumn(GameAnalysis::race).setHeader("Rasse").setAutoWidth(true);
-		Grid.Column<GameAnalysis> slotColumn = grid.addColumn(GameAnalysis::slot).setHeader("Slot").setAutoWidth(true).setFlexGrow(0);
-		grid.addColumn(GameAnalysis::turns).setHeader("Züge").setAutoWidth(true).setFlexGrow(0);
+		Grid.Column<GameAnalysis> id = grid.addColumn(GameAnalysis::gameId).setHeader(t("common.gameId")).setAutoWidth(true).setFlexGrow(0).setSortable(true);
+		grid.addColumn(GameAnalysis::gameName).setHeader(t("common.game")).setAutoWidth(true).setSortable(true);
+		grid.addColumn(GameAnalysis::username).setHeader(t("gameAnalyses.topOfficer")).setAutoWidth(true).setSortable(true);
+		grid.addColumn(GameAnalysis::race).setHeader(t("common.race")).setAutoWidth(true);
+		Grid.Column<GameAnalysis> slotColumn = grid.addColumn(GameAnalysis::slot).setHeader(t("common.slot")).setAutoWidth(true).setFlexGrow(0);
+		grid.addColumn(GameAnalysis::turns).setHeader(t("common.turns")).setAutoWidth(true).setFlexGrow(0);
 		grid.addColumn(analysis -> analysis.finishRank() != null && analysis.finishRank() > 0 ? analysis.finishRank() : null)
-				.setHeader("Platz").setAutoWidth(true).setFlexGrow(0);
+				.setHeader(t("common.rank")).setAutoWidth(true).setFlexGrow(0);
 		grid.addThemeVariants(GridVariant.LUMO_COMPACT, GridVariant.LUMO_ROW_STRIPES);
 		grid.addItemClickListener(event -> analysisTabs.open(event.getItem()));
 		NarrowScreen.hideColumns(grid, List.of(id, slotColumn));
 		grid.setSizeFull();
-		add(new Span("Klick auf ein Spiel öffnet seine Analyse als Tab."), hint, grid);
+		add(new Span(t("gameAnalyses.hint")), hint, grid);
 		setSizeFull();
 	}
 
@@ -57,7 +58,7 @@ public class GameAnalysisView extends VerticalLayout implements BeforeEnterObser
 		List<GameAnalysis> analyses = analysisService.findAll();
 		grid.setItems(analyses);
 		hint.setVisible(analyses.isEmpty());
-		hint.setText(String.format("Noch keine Analysen in %s. Erzeugen mit: python -I tools/game_analysis.py",
+		hint.setText(t("gameAnalyses.none",
 				analysisService.getAnalysisDir().toAbsolutePath()));
 		String game = event.getLocation().getQueryParameters().getSingleParameter("game").orElse(null);
 		String slot = event.getLocation().getQueryParameters().getSingleParameter("slot").orElse(null);

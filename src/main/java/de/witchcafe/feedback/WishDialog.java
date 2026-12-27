@@ -1,5 +1,7 @@
 package de.witchcafe.feedback;
 
+import static de.witchcafe.i18n.Texts.t;
+
 import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.KeyModifier;
 import com.vaadin.flow.component.button.Button;
@@ -13,18 +15,18 @@ import com.vaadin.flow.data.value.ValueChangeMode;
 /** "Das ist doof": write down what is annoying or missing. */
 public class WishDialog extends Dialog {
 
-    final TextArea text = new TextArea("Was ist doof? Was wäre besser?");
-    final Button send = new Button("Wunsch abschicken");
+    final TextArea text = new TextArea(t("wish.question"));
+    final Button send = new Button(t("wish.send"));
 
     public WishDialog(WishService wishes, WishService.Context context) {
-        setHeaderTitle("👎 Das ist doof");
+        setHeaderTitle(t("wish.title"));
         setWidth("min(560px, 95vw)");
 
         text.setWidthFull();
         text.setMinHeight("160px");
         text.setMaxLength(Wish.TEXT_LENGTH);
-        text.setPlaceholder("z. B. „In der Game List möchte ich nach Rasse filtern können.“");
-        text.setHelperText("Die erste Zeile wird der Titel. Die Seite („" + context.page() + "“) und dein Name gehen mit.");
+        text.setPlaceholder(t("wish.example"));
+        text.setHelperText(t("wish.helper", context.page()));
         text.setValueChangeMode(ValueChangeMode.EAGER);
         text.setAutofocus(true);
         add(text);
@@ -37,10 +39,10 @@ public class WishDialog extends Dialog {
         send.addClickListener(e -> {
             wishes.submit(text.getValue(), context);
             close();
-            Notification.show("Danke! Deinen Wunsch und wie weit er ist findest du unter „Meine Wünsche“ im Menü.",
+            Notification.show(t("wish.thanks"),
                     8000, Notification.Position.BOTTOM_START).addThemeVariants(NotificationVariant.LUMO_SUCCESS);
         });
-        Button cancel = new Button("Abbrechen", e -> close());
+        Button cancel = new Button(t("wish.cancel"), e -> close());
         cancel.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
         getFooter().add(cancel, send);
     }

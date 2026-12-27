@@ -1,5 +1,7 @@
 package de.witchcafe.planets.ui;
 
+import static de.witchcafe.i18n.Texts.t;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -26,9 +28,11 @@ class ScoreGrid extends Grid<Score> {
 		super(Score.class);
 		setDataProvider(dataProvider);
 		setColumns("turn", "slot", "name", "planets", "starbases", "capitalships", "freighters");
-		getColumnByKey("name").setHeader("Slot am Spielende");
+		List.of("turn", "slot", "planets", "starbases", "capitalships", "freighters")
+				.forEach(key -> getColumnByKey(key).setHeader(t("scores." + key)));
+		getColumnByKey("name").setHeader(t("scores.slotAtEnd"));
 		// the api names the last player of the slot in all turns
-		addColumn(this::getPlayer).setKey("player").setHeader("Spieler in diesem Zug").setSortable(true);
+		addColumn(this::getPlayer).setKey("player").setHeader(t("scores.playerInTurn")).setSortable(true);
 		setColumnOrder(List.of("turn", "slot", "player", "name", "planets", "starbases", "capitalships", "freighters")
 				.stream().map(this::getColumnByKey).toList());
 		NarrowScreen.hideColumns(this, List.of(getColumnByKey("name")));
@@ -44,13 +48,13 @@ class ScoreGrid extends Grid<Score> {
 
 	private String getPlayer(Score score) {
 		return SlotOccupancy.reported(occupancies.getOrDefault(score.getSlot(), List.of()), (int) Double.parseDouble(score.getTurn()))
-				.map(SlotOccupancy::username).orElse("unbesetzt");
+				.map(SlotOccupancy::username).orElse(t("common.vacant"));
 	}
 
 	TextField createSearchField() {
 		// Das Suchfeld erstellen
 		TextField searchField = new TextField();
-		searchField.setPlaceholder("Suche nach Name oder Typ...");
+		searchField.setPlaceholder(t("common.searchNameOrType"));
 		searchField.setPrefixComponent(new Icon(VaadinIcon.SEARCH));
 		searchField.setClearButtonVisible(true); // Erlaubt schnelles Löschen der Suche
 		searchField.setValueChangeMode(ValueChangeMode.EAGER); // Filtert sofort beim Tippen

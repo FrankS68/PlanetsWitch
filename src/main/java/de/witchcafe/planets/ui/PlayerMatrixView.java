@@ -1,5 +1,8 @@
 package de.witchcafe.planets.ui;
 
+import static de.witchcafe.i18n.Texts.t;
+
+import de.witchcafe.i18n.TranslatedTitle;
 import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
@@ -11,7 +14,6 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
-import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import jakarta.annotation.security.PermitAll;
 
@@ -23,25 +25,24 @@ import de.witchcafe.planets.PlayerMatrixService;
  * Idea: player-affinity-tool by derblondehans.
  */
 @Route("playermatrix")
-@PageTitle("Spieler-Matrix")
 @PermitAll
-public class PlayerMatrixView extends VerticalLayout implements BeforeEnterObserver {
+public class PlayerMatrixView extends VerticalLayout implements TranslatedTitle, BeforeEnterObserver {
 
-	private final TextField gameField = new TextField("Spiel-ID");
-	private final Button loadButton = new Button("Matrix laden");
+	private final TextField gameField = new TextField(t("common.gameId"));
+	private final Button loadButton = new Button(t("matrix.load"));
 	private final Span status = new Span();
 	private final PlayerMatrixPanel matrix;
 
 	PlayerMatrixView(PlayerMatrixService matrixService) {
 		matrix = new PlayerMatrixPanel(matrixService);
 		gameField.setAllowedCharPattern("[0-9]");
-		gameField.setPlaceholder("z. B. 689819");
+		gameField.setPlaceholder(t("matrix.example"));
 		loadButton.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
 		loadButton.addClickListener(event -> open());
 		loadButton.addClickShortcut(Key.ENTER);
 		HorizontalLayout form = new HorizontalLayout(gameField, loadButton, status);
 		form.setAlignItems(FlexComponent.Alignment.BASELINE);
-		add(form, new Span("Lädt die Spieler und ihre Historien direkt von planets.nu. Gespeichert wird nichts."), matrix);
+		add(form, new Span(t("matrix.intro")), matrix);
 	}
 
 	@Override
@@ -56,7 +57,7 @@ public class PlayerMatrixView extends VerticalLayout implements BeforeEnterObser
 	private void open() {
 		String id = gameField.getValue().strip();
 		if (!id.matches("\\d{1,10}")) {
-			status.setText("Bitte eine Spiel-ID eingeben");
+			status.setText(t("matrix.enterId"));
 			return;
 		}
 		UI.getCurrent().getPage().getHistory().replaceState(null, "playermatrix?game=" + id);

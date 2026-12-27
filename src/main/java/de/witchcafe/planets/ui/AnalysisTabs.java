@@ -1,5 +1,7 @@
 package de.witchcafe.planets.ui;
 
+import static de.witchcafe.i18n.Texts.t;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -86,7 +88,7 @@ public class AnalysisTabs extends TabSheet {
 	}
 
 	public void open(PlayerAnalysis player) {
-		open("player:" + player.username().toLowerCase(), player.username(), "Spieleranalyse von " + player.username(),
+		open("player:" + player.username().toLowerCase(), player.username(), t("tabs.playerAnalysisOf", player.username()),
 				() -> createPlayerContent(player));
 	}
 
@@ -95,19 +97,19 @@ public class AnalysisTabs extends TabSheet {
 	 * created first, which takes some seconds (last finished games from api.planets.nu).
 	 */
 	Button createPlayerButton(String username) {
-		String label = "Analyse";
+		String label = t("tabs.analysis");
 		Button button = new Button(label, VaadinIcon.USER_CARD.create());
 		button.addThemeVariants(ButtonVariant.LUMO_SMALL);
-		button.setTooltipText("Spieleranalyse von " + username);
+		button.setTooltipText(t("tabs.playerAnalysisOf", username));
 		button.setEnabled(username != null && !username.isBlank());
 		button.addClickListener(event -> analysisService.findPlayer(username).ifPresentOrElse(this::open, () -> {
 			// the grid creates new buttons when scrolling, so the button alone does not prevent a second run
 			if (!running.add(username.toLowerCase())) {
-				Notification.show("Die Spieleranalyse von " + username + " wird gerade erstellt.");
+				Notification.show(t("tabs.alreadyRunning", username));
 				return;
 			}
 			button.setEnabled(false);
-			button.setText("Läuft …");
+			button.setText(t("common.running"));
 			createAnalysis(username, () -> {
 				button.setText(label);
 				button.setEnabled(true);
@@ -135,11 +137,11 @@ public class AnalysisTabs extends TabSheet {
 				running.remove(username.toLowerCase());
 				whenDone.run();
 				if (failure != null) {
-					Notification.show("Spieleranalyse fehlgeschlagen: " + failure, 8000, Notification.Position.MIDDLE);
+					Notification.show(t("tabs.playerAnalysisFailed", failure), 8000, Notification.Position.MIDDLE);
 					return;
 				}
 				analysisService.findPlayer(username).ifPresentOrElse(this::open,
-						() -> Notification.show("Keine Spieleranalyse von " + username + " gefunden."));
+						() -> Notification.show(t("tabs.noPlayerAnalysis", username)));
 			});
 		}, "player-analysis-" + username).start();
 	}
@@ -149,21 +151,21 @@ public class AnalysisTabs extends TabSheet {
 	 * in the background (some seconds each). Existing ones are renewed every night anyway.
 	 */
 	Button createAllPlayersButton(List<String> usernames) {
-		String label = "Alle Spieler analysieren";
+		String label = t("tabs.analyseAll");
 		Button button = new Button(label, VaadinIcon.USERS.create());
 		button.addThemeVariants(ButtonVariant.LUMO_SMALL);
-		button.setTooltipText("Legt für jeden Spieler dieses Spiels eine Spieleranalyse an, soweit es noch keine gibt");
+		button.setTooltipText(t("tabs.analyseAllHint"));
 		button.addClickListener(event -> {
 			List<String> missing = usernames.stream().filter(username -> !running.contains(username.toLowerCase())
 					&& analysisService.findPlayer(username).isEmpty()).toList();
 			if (missing.isEmpty()) {
-				Notification.show("Alle Spieleranalysen sind schon da oder werden gerade erstellt.");
+				Notification.show(t("tabs.allThere"));
 				return;
 			}
 			missing.forEach(username -> running.add(username.toLowerCase()));
 			button.setEnabled(false);
-			button.setText(String.format("Läuft … 0 von %d", missing.size()));
-			createAnalyses(missing, done -> button.setText(String.format("Läuft … %d von %d", done, missing.size())), () -> {
+			button.setText(t("tabs.progress", 0, missing.size()));
+			createAnalyses(missing, done -> button.setText(t("tabs.progress", done, missing.size())), () -> {
 				button.setText(label);
 				button.setEnabled(true);
 			});
@@ -198,8 +200,9 @@ public class AnalysisTabs extends TabSheet {
 			access(ui, () -> {
 				PlayerDeepAnalysisPanel.poll(ui, -1);
 				whenDone.run();
-				String created = String.format("%d Spieleranalysen angelegt.", usernames.size() - failed.size());
-				Notification.show(failed.isEmpty() ? created : created + " Fehlgeschlagen: " + String.join(", ", failed),
+				int created = usernames.size() - failed.size();
+				Notification.show(failed.isEmpty() ? t("tabs.created", created)
+						: t("tabs.createdAndFailed", created, String.join(", ", failed)),
 						8000, Notification.Position.MIDDLE);
 			});
 		}, "player-analyses").start();
@@ -221,14 +224,14 @@ public class AnalysisTabs extends TabSheet {
 	private Component createPlayerContent(PlayerAnalysis player) {
 		TabSheet sheet = new TabSheet();
 		sheet.setWidthFull();
-		sheet.add("Übersicht", new PlayerAnalysisPanel(player));
+		sheet.add(t("tabs.overview"), new PlayerAnalysisPanel(player));
 		Div deep = new Div();
 		deep.setWidthFull();
-		Tab deepTab = sheet.add("Vertiefung", deep);
-		deepTab.setTooltipText("Kommunikation und Spielverhalten");
+		Tab deepTab = sheet.add(t("tabs.deep"), deep);
+		deepTab.setTooltipText(t("tabs.deepHint"));
 		DialoguePanel dialogues = new DialoguePanel(player.username(), analysisService, requestService, canRequest());
-		Tab dialoguesTab = sheet.add("Dialoge", dialogues);
-		dialoguesTab.setTooltipText("Nachrichten je Spiel in zeitlicher Reihenfolge, Widersprüche und Auffälligkeiten");
+		Tab dialoguesTab = sheet.add(t("tabs.dialogues"), dialogues);
+		dialoguesTab.setTooltipText(t("tabs.dialoguesHint"));
 		sheet.addSelectedChangeListener(event -> {
 			if (event.getSelectedTab() == deepTab && deep.getChildren().findAny().isEmpty()) {
 				deep.add(new PlayerDeepAnalysisPanel(player.username(), analysisService, questionService, requestService,
@@ -253,7 +256,7 @@ public class AnalysisTabs extends TabSheet {
 
 	/** the details of any game, with links to its analyses if there are some */
 	public void openGame(String gameId, String name) {
-		open("details:" + gameId, name == null || name.isBlank() ? gameId : name, String.format("Spiel %s [%s]",
+		open("details:" + gameId, name == null || name.isBlank() ? gameId : name, t("tabs.game",
 				name == null ? "" : name, gameId),
 				() -> new GameDetailsPanel(gameId, gamesService, analysisService, matrixService,
 						this::open, (slot, username) -> openPostmortem(Long.parseLong(gameId), slot, username),
@@ -263,8 +266,8 @@ public class AnalysisTabs extends TabSheet {
 
 	/** the post mortem of one player in a finished game; the tab offers to create it if there is none */
 	public void openPostmortem(long gameId, int slot, String username) {
-		open("postmortem:" + gameId + ":" + slot + ":" + username, "Post-mortem " + username,
-				String.format("Post-mortem von %s in Spiel %d", username, gameId),
+		open("postmortem:" + gameId + ":" + slot + ":" + username, t("tabs.postmortem", username),
+				t("tabs.postmortemHint", username, gameId),
 				() -> new PostmortemPanel(gameId, slot, username, analysisService, requestService, canRequest(), this::open));
 	}
 
@@ -276,8 +279,8 @@ public class AnalysisTabs extends TabSheet {
 			label.setTitle(tooltip);
 			Button close = new Button(VaadinIcon.CLOSE_SMALL.create());
 			close.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE, ButtonVariant.LUMO_ICON);
-			close.setAriaLabel("Tab schließen");
-			close.setTooltipText("Schließen");
+			close.setAriaLabel(t("tabs.closeTab"));
+			close.setTooltipText(t("common.close"));
 			tab = new Tab(label, close);
 			Tab created = tab;
 			close.addClickListener(event -> close(key, created));

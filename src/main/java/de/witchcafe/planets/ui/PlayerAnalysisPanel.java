@@ -1,5 +1,8 @@
 package de.witchcafe.planets.ui;
 
+import static de.witchcafe.i18n.Texts.data;
+import static de.witchcafe.i18n.Texts.t;
+
 import java.util.List;
 import java.util.Map;
 import java.util.function.ToDoubleFunction;
@@ -44,9 +47,9 @@ import de.witchcafe.planets.PlayerAnalysis.ScorePoint;
  */
 class PlayerAnalysisPanel extends VerticalLayout {
 
-	private static final Map<String, String> CATEGORY_LABELS = Map.of(
-			"win", "Siege", "survived", "überlebt", "dead", "besiegt", "left", "aufgegeben",
-			"dropped", "entfernt");
+	/** the values of the charts, keys of their texts */
+	private static final String PLANETS = "playerAnalysis.chart.planets", SHIPS = "playerAnalysis.chart.ships",
+			RANK = "playerAnalysis.chart.rank";
 
 	private record Metric(String label, ToDoubleFunction<ScorePoint> value) {
 	}
@@ -64,22 +67,22 @@ class PlayerAnalysisPanel extends VerticalLayout {
 		List<PlayedGame> games = player.games();
 		String record = games.stream().collect(Collectors.groupingBy(PlayedGame::category, Collectors.counting()))
 				.entrySet().stream()
-				.map(entry -> entry.getValue() + " " + CATEGORY_LABELS.getOrDefault(entry.getKey(), entry.getKey()))
+				.map(entry -> t("playerAnalysis.category." + entry.getKey(), entry.getValue()))
 				.collect(Collectors.joining(", "));
 		String races = games.stream().collect(Collectors.groupingBy(PlayedGame::race, Collectors.counting()))
 				.entrySet().stream().map(entry -> entry.getValue() + "× " + entry.getKey())
 				.collect(Collectors.joining(", "));
-		add(new H3(String.format("%s – letzte %d abgeschlossene Spiele", player.username(), games.size())));
-		add(new Span(String.format("%s · %d Züge gespielt, %d verpasst · Bilanz: %s · Rassen: %s · Stand %s",
+		add(new H3(t("playerAnalysis.title", player.username(), games.size())));
+		add(new Span(t("playerAnalysis.summary",
 				player.title(), player.totalTurns(), player.turnsMissed(), record, races, player.generated())));
 		if (player.assessment() != null && !player.assessment().isEmpty()) {
-			add(new H4("Einschätzung von Aletheia"));
+			add(new H4(t("playerAnalysis.assessment")));
 			player.assessment().forEach(paragraph -> add(new Paragraph(paragraph)));
 		}
 		add(createGameGrid(games));
 
 		Select<PlayedGame> gameSelect = new Select<>();
-		gameSelect.setLabel("Spielverlauf");
+		gameSelect.setLabel(t("playerAnalysis.course"));
 		gameSelect.setItems(games);
 		gameSelect.setItemLabelGenerator(PlayedGame::getLabel);
 		gameSelect.setWidth("50em");
@@ -102,19 +105,19 @@ class PlayerAnalysisPanel extends VerticalLayout {
 
 	private Grid<PlayedGame> createGameGrid(List<PlayedGame> games) {
 		Grid<PlayedGame> grid = new Grid<>();
-		grid.addColumn(PlayedGame::dateEnded).setHeader("Ende").setAutoWidth(true).setFlexGrow(0);
-		grid.addColumn(game -> String.format("%s [%d]", game.gameName().strip(), game.gameId())).setHeader("Spiel").setAutoWidth(true);
-		grid.addColumn(PlayedGame::gameType).setHeader("Typ").setAutoWidth(true);
-		grid.addColumn(PlayedGame::race).setHeader("Rasse").setAutoWidth(true);
-		grid.addColumn(PlayedGame::outcome).setHeader("Ergebnis").setAutoWidth(true);
-		grid.addColumn(game -> game.turnJoined() > 1 ? "ab Zug " + game.turnJoined() : "").setHeader("Eingestiegen").setAutoWidth(true);
-		grid.addColumn(game -> milestone(game, 10)).setHeader("Zug 10").setAutoWidth(true);
-		grid.addColumn(game -> milestone(game, 30)).setHeader("Zug 30").setAutoWidth(true);
-		grid.addColumn(game -> milestone(game, 50)).setHeader("Zug 50").setAutoWidth(true);
-		grid.addColumn(game -> String.format("%d (Zug %s)", game.peakPlanets(), game.peakPlanetsTurn())).setHeader("Max. Planeten").setAutoWidth(true);
-		grid.addColumn(PlayedGame::turnsAsPlanetLeader).setHeader("Züge als Planeten-Erster").setAutoWidth(true);
-		grid.addColumn(game -> String.format("%d (#%s)", game.finalPlanets(), game.finalPlanetRank())).setHeader("Planeten am Ende").setAutoWidth(true);
-		grid.addColumn(PlayedGame::turnsMissed).setHeader("Verpasst").setAutoWidth(true);
+		grid.addColumn(PlayedGame::dateEnded).setHeader(t("playerAnalysis.end")).setAutoWidth(true).setFlexGrow(0);
+		grid.addColumn(game -> String.format("%s [%d]", game.gameName().strip(), game.gameId())).setHeader(t("common.game")).setAutoWidth(true);
+		grid.addColumn(PlayedGame::gameType).setHeader(t("playerAnalysis.type")).setAutoWidth(true);
+		grid.addColumn(PlayedGame::race).setHeader(t("common.race")).setAutoWidth(true);
+		grid.addColumn(game -> data(game.outcome())).setHeader(t("common.outcome")).setAutoWidth(true);
+		grid.addColumn(game -> game.turnJoined() > 1 ? t("playerAnalysis.fromTurn", game.turnJoined()) : "").setHeader(t("playerAnalysis.joined")).setAutoWidth(true);
+		grid.addColumn(game -> milestone(game, 10)).setHeader(t("common.turnN", 10)).setAutoWidth(true);
+		grid.addColumn(game -> milestone(game, 30)).setHeader(t("common.turnN", 30)).setAutoWidth(true);
+		grid.addColumn(game -> milestone(game, 50)).setHeader(t("common.turnN", 50)).setAutoWidth(true);
+		grid.addColumn(game -> t("playerAnalysis.inTurn", game.peakPlanets(), game.peakPlanetsTurn())).setHeader(t("playerAnalysis.maxPlanets")).setAutoWidth(true);
+		grid.addColumn(PlayedGame::turnsAsPlanetLeader).setHeader(t("playerAnalysis.leaderTurns")).setAutoWidth(true);
+		grid.addColumn(game -> String.format("%d (#%s)", game.finalPlanets(), game.finalPlanetRank())).setHeader(t("playerAnalysis.finalPlanets")).setAutoWidth(true);
+		grid.addColumn(PlayedGame::turnsMissed).setHeader(t("playerAnalysis.missed")).setAutoWidth(true);
 		grid.addThemeVariants(GridVariant.LUMO_COMPACT);
 		grid.setItems(games);
 		grid.setAllRowsVisible(true);
@@ -123,21 +126,22 @@ class PlayerAnalysisPanel extends VerticalLayout {
 
 	private VerticalLayout createGameDetails(PlayedGame game) {
 		Select<String> chartSelect = new Select<>();
-		chartSelect.setLabel("Werte");
-		chartSelect.setItems("Planeten gegen Führenden", "Schiffe & Starbases", "Rang");
-		chartSelect.setValue("Planeten gegen Führenden");
+		chartSelect.setLabel(t("common.values"));
+		chartSelect.setItems(PLANETS, SHIPS, RANK);
+		chartSelect.setItemLabelGenerator(chart -> t(chart));
+		chartSelect.setValue(PLANETS);
 		chartSelect.setWidth("16em");
 		VerticalLayout chartArea = new VerticalLayout();
 		chartArea.setPadding(false);
 		Runnable refresh = () -> {
 			chartArea.removeAll();
 			List<Metric> metrics = switch (chartSelect.getValue()) {
-			case "Schiffe & Starbases" -> List.of(new Metric("Kriegsschiffe", ScorePoint::capitalShips),
-					new Metric("Frachter", ScorePoint::freighters), new Metric("Starbases", ScorePoint::starbases));
-			case "Rang" -> List.of(new Metric("Planeten-Rang", ScorePoint::planetRank),
-					new Metric("Militär-Rang", ScorePoint::militaryRank));
-			default -> List.of(new Metric("eigene Planeten", ScorePoint::planets),
-					new Metric("meiste Planeten der anderen", ScorePoint::leaderPlanets));
+			case SHIPS -> List.of(new Metric(t("common.warships"), ScorePoint::capitalShips),
+					new Metric(t("common.freighters"), ScorePoint::freighters), new Metric(t("common.starbases"), ScorePoint::starbases));
+			case RANK -> List.of(new Metric(t("playerAnalysis.planetRank"), ScorePoint::planetRank),
+					new Metric(t("playerAnalysis.militaryRank"), ScorePoint::militaryRank));
+			default -> List.of(new Metric(t("playerAnalysis.ownPlanets"), ScorePoint::planets),
+					new Metric(t("playerAnalysis.leaderPlanets"), ScorePoint::leaderPlanets));
 			};
 			chartArea.add(new Html(createChartSvg(game, chartSelect.getValue(), metrics)));
 		};
@@ -145,19 +149,20 @@ class PlayerAnalysisPanel extends VerticalLayout {
 		refresh.run();
 
 		String events = Stream.concat(
-				game.alliances().stream().map(alliance -> String.format("Zug %d: Allianz mit %s %s", alliance.turn(),
-						alliance.partner(), alliance.formed() ? "geschlossen" : "beendet")),
-				game.deaths().stream().map(death -> String.format("Zug %d: %s (%s) tot", death.turn(), death.race(),
+				game.alliances().stream().map(alliance -> t(alliance.formed() ? "playerAnalysis.allianceFormed" : "playerAnalysis.allianceEnded",
+						alliance.turn(), alliance.partner())),
+				game.deaths().stream().map(death -> t("playerAnalysis.death", death.turn(), death.race(),
 						death.username())))
 				.collect(Collectors.joining(" · "));
 		VerticalLayout details = new VerticalLayout(new HorizontalLayout(chartSelect), chartArea,
-				new Span(String.format("Gewinner: %s", game.winners().isEmpty() ? "–" : String.join(", ", game.winners()))),
-				new Span(events.isEmpty() ? "Keine Allianzen oder ausgeschiedenen Spieler." : events));
+				new Span(t("playerAnalysis.winners", game.winners().isEmpty() ? "–" : String.join(", ", game.winners()))),
+				new Span(events.isEmpty() ? t("playerAnalysis.noEvents") : events));
 		details.setPadding(false);
 		return details;
 	}
 
-	private String createChartSvg(PlayedGame game, String title, List<Metric> metrics) {
+	private String createChartSvg(PlayedGame game, String chartKey, List<Metric> metrics) {
+		String title = t(chartKey);
 		XYSeriesCollection dataset = new XYSeriesCollection();
 		metrics.forEach(metric -> {
 			XYSeries series = new XYSeries(metric.label());
@@ -167,13 +172,14 @@ class PlayerAnalysisPanel extends VerticalLayout {
 			dataset.addSeries(series);
 		});
 		JFreeChart chart = ChartFactory.createXYLineChart(
-				String.format("%s in %s: %s", game.race(), game.gameName().strip(), title), "Zug", title, dataset);
+				t("playerAnalysis.chartTitle", game.race(), game.gameName().strip(), title), t("common.turn"), title, dataset);
 		((XYLineAndShapeRenderer) chart.getXYPlot().getRenderer()).setDefaultShapesVisible(false);
-		if ("Rang".equals(title)) {
+		if (RANK.equals(chartKey)) {
 			chart.getXYPlot().getRangeAxis().setInverted(true);
 		}
 		game.alliances().forEach(alliance -> chart.getXYPlot().addDomainMarker(new ValueMarker(alliance.turn())));
 		SVGGraphics2D g2 = new SVGGraphics2D(1200, 450);
+		ChartLocale.apply(chart);
 		chart.draw(g2, new java.awt.Rectangle(1200, 450));
 		return String.format("<div class=\"chart\" style=\"width:100%%;max-width:1200px\">%s</div>",
 				g2.getSVGElement(null, false, new ViewBox(0, 0, 1200, 450), null, null));

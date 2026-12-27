@@ -55,7 +55,7 @@ class GameTabsTests {
 				new TreeMap<>(Map.of(1, 1.0, 2, 3.0)));
 		var chart = ScoreChartView.createChart(List.of(series), "capitalships");
 		assertTrue(((Html) chart.get(0)).getInnerHtml().contains("Kriegsschiffe je Zug"));
-		assertEquals(SlotChart.LEGEND, ((Span) chart.get(1)).getText());
+		assertEquals(SlotChart.legend(), ((Span) chart.get(1)).getText());
 	}
 
 	@Test
