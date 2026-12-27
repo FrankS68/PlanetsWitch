@@ -1,29 +1,30 @@
 # Sitzungsübergabe
 
-Stand: 2026-12-24, Branch main
+Stand: 2026-12-27, Branch main
 
 ## Stand
-- PR #20 bis #28 sind gemergt und laufen auf Spiekeroog (Stand 7d82c84); danach kam nur diese Übergabe dazu.
-- Die App bestimmt, wer wann welchen Slot gespielt hat; Diagramme, Spieldetails, Matrix, Spielerpaare und Analysen nutzen das (PR #27).
-- Post-mortems für Spieler in beendeten Spielen: Knopf in den Spieldetails, auch für abgelöste Spieler (PR #26 und #27).
-- Spieldetails mit Spieler-Matrix öffnen sich als Tab aus Konstellationen, Spielerpaaren und Game List (PR #25).
-- Rassen stehen auch bei den Spielerpaaren als „Name (ID)“ (PR #28).
+- PR #30 bis #42 sind gemergt; Spiekeroog und IONOS (https://planets.witchcafe.de) laufen beide auf a9be7d3.
+- Anmeldung nötig (planets.nu-Konto über witch-auth, PR #32 und #36); neue Konten schaltet der Admin unter „Benutzer“ frei.
+- Neu: private Suchen, Tab „Dialoge“, Analyse aller Spieler eines Spiels, Handy-Ansicht (PR #33 bis #35, #38, #39, #41).
+- „Wie geht das?“ zeigt Hilfe aus `src/main/resources/help/hilfe.md`, „Das ist doof“ legt Wünsche in Vikunja an (PR #42).
+- Alle gemergten Branches und Worktrees sind am 27.12. gelöscht, lokal und auf GitHub.
 ## Entscheidungen
+- Login über witch-auth, Graph-Abfragen nur auf dem Server: ADR 0006 und 0007.
+- Agentinnen laufen nur auf Spiekeroog und bearbeiten Aufträge von IONOS mit; dort starten sie nur Admins, siehe docs/ionos.md, „Abgleich mit Spiekeroog“.
+- Wünsche werden zuerst in der App gespeichert und gehen auch ohne Vikunja nicht verloren; Admins schicken sie später nach.
 - Regeln zur Slot-Besetzung stehen doppelt in `tools/occupancy.py` und `SlotOccupancy.java`: immer beide ändern, siehe docs/operations.md.
-- Alte Spielanalysen auf Spiekeroog sind korrigiert; fertige Texte in Dossiers und Post-mortems wurden nicht neu geschrieben.
-- Dossier- und Post-mortem-Texte schreibt nur `tools/dossier_run.py`, siehe docs/operations.md, Abschnitt „Dossiers (Vertiefung)“.
-- Zugprüfung für Artemis und Diana liegt nicht hier, sondern in `FrankS68/Diana-planets` (`tools/zugpruefung.py`).
+- Dossiers, Post-mortems und Dialog-Bewertungen schreibt nur `tools/dossier_run.py`, siehe docs/operations.md.
 ## Stolperfallen
-- Eingebauter Browser blockiert Skripte von spiekeroog.fritz.box; SSH-Tunnel auf Port 18081 nutzen (Memory `planetswitch-dev-environment`).
-- Mehrere Sitzungen teilen sich den Checkout: vor dem Commit mit `PlanetsWitch/main` vergleichen, Dateien einzeln stagen.
-- Zwei Befehle heißen `/savesession`: der Benutzer-Skill schreibt nur ins Memory, der Projektbefehl diese Datei.
-- Ein Wechsel in Zug T steht erst ab Zug T+1 in Punktetabelle und Berichten; `ownerid` einer Nachricht ist der Empfänger.
-- In Cloud-Sitzungen ist `mvnw` nicht ausführbar: `sh ./mvnw` benutzen; die App braucht zum Start eine laufende Neo4j.
+- Mehrere Sitzungen teilen sich den Checkout: eigenen Worktree nehmen, Dateien einzeln stagen; `deploy/ionos/copy-data.sh` zeigt unter Windows nur ein geändertes Dateirecht.
+- Auf IONOS nicht mit Maven bauen (zu wenig Speicher): Jar aus dem Container auf Spiekeroog kopieren, Memory `dialogue-review`.
+- Oberfläche mit Login lokal testen: Wegwerf-Neo4j und nachgestelltes planets-Login, Rezept im Memory `planetswitch-dev-environment`.
+- IONOS erreicht Vikunja nur über die externe API-Adresse, siehe Memory `hilfe-und-wuensche`; Aufgaben liest der MCP-Server `vikunja`, Projekt 5.
+- Neue Seiten brauchen ein Hilfethema in `hilfe.md` und einen Eintrag in `HelpTests`; neue statische Dateien eine Freigabe in `PlanetsSecurityConfig`.
 ## Offene Punkte
-- Zugang über das planets-Login (mit witch-auth) ist nur besprochen; vorher muss Neo4j abgeschirmt werden, siehe Memory `postmortems`.
-- Gemergte Branches `postmortem`, `slot-besetzungen` und `pair-race-names` existieren noch; Löschen nur auf Franks Wunsch.
+- Vikunja #6: Inhalte der Knöpfe aus der Game List als Tabs in die Game Details; am 27.12. lokal in Arbeit, nicht committet.
+- Vikunja #1 bis #3: fehlende Dossier-Läufe seit 15.12. prüfen, „initiated“ in Texten, schmale Spalte „Frage“.
+- unsicher: ob Vikunja auch auf IONOS eingetragen ist; sonst stehen Wünsche von dort nur dort unter „Meine Wünsche“.
 - Sicherung `~/analysis-vor-relabel-2026-12-23.tgz` auf Spiekeroog kann weg, sobald Frank zustimmt.
-- Beim Erneuern übernimmt Aletheia interne Wörter („initiated“) vermutlich aus der alten Einschätzung.
-- Spalte „Frage“ auf der Frageseite ist in schmalen Fenstern sehr eng; Hinzufügen einer Frage ist im Browser ungetestet.
+- docs/ionos.md nennt den Server oben noch „vorbereitet, noch nicht gestartet“; er läuft seit Dezember 2026.
 ## Nächster Schritt
-- Frank fragen, was als Nächstes ansteht; aus dieser Sitzung ist keine Aufgabe angefangen liegen geblieben.
+- Vikunja #6 prüfen: Ist der Umbau der Game Details schon als PR da oder gemergt? Sonst dort weitermachen.
