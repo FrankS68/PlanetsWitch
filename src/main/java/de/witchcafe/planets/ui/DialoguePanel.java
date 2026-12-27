@@ -1,5 +1,8 @@
 package de.witchcafe.planets.ui;
 
+import static de.witchcafe.i18n.Texts.data;
+import static de.witchcafe.i18n.Texts.t;
+
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -48,8 +51,6 @@ import de.witchcafe.planets.PlayerDeepAnalysis.DeepGame;
  */
 class DialoguePanel extends VerticalLayout {
 
-	private static final String ALL_PARTNERS = "alle Mitspieler";
-
 	private final String username;
 	private final GameAnalysisService service;
 	private final DossierRequestService requestService;
@@ -79,12 +80,11 @@ class DialoguePanel extends VerticalLayout {
 		stopWaiting();
 		removeAll();
 		if (deep == null || deep.games().isEmpty()) {
-			add(new Paragraph(String.format("Für %s gibt es noch keine Dialoge. Sie entstehen zusammen mit dem Dossier "
-					+ "im Tab „Vertiefung“.", username)));
+			add(new Paragraph(t("dialogue.missing", username)));
 			return;
 		}
 		Select<DeepGame> game = new Select<>();
-		game.setLabel("Spiel");
+		game.setLabel(t("common.game"));
 		game.setWidth("min(100%, 40em)");
 		game.setItemLabelGenerator(DialoguePanel::describe);
 		game.setItems(deep.games());
@@ -94,7 +94,7 @@ class DialoguePanel extends VerticalLayout {
 	}
 
 	private static String describe(DeepGame game) {
-		return String.format("%s – %s – %d Nachrichten", game.getLabel(), TopOfficerChartView.raceLabel(game.race()),
+		return t("dialogue.game", game.getLabel(), TopOfficerChartView.raceLabel(game.race()),
 				game.communication().sent() + game.communication().received());
 	}
 
@@ -114,8 +114,8 @@ class DialoguePanel extends VerticalLayout {
 		List<Message> messages = analysis == null ? List.of()
 				: analysis.messages().stream().filter(message -> !message.text().isBlank()).toList();
 		if (messages.isEmpty()) {
-			content.add(new Paragraph(analysis == null ? "Die Spielanalyse zu diesem Spiel fehlt."
-					: "In diesem Spiel wurden keine Nachrichten gewechselt."));
+			content.add(new Paragraph(analysis == null ? t("dialogue.noAnalysis")
+					: t("dialogue.noMessages")));
 			return;
 		}
 		Review review = service.findDialogue(game.gameId(), game.slot(), username).map(DialogueReview::review).orElse(null);
@@ -126,10 +126,9 @@ class DialoguePanel extends VerticalLayout {
 		if (review != null) {
 			content.add(createReview(review, list));
 		}
-		content.add(new H4("Nachrichten in zeitlicher Reihenfolge"));
+		content.add(new H4(t("dialogue.chronological")));
 		if (messages.stream().anyMatch(message -> message.id() == null)) {
-			Span hint = new Span("Innerhalb eines Zugs stehen hier noch die erhaltenen vor den eigenen Nachrichten; "
-					+ "die genaue Reihenfolge kommt mit der Bewertung.");
+			Span hint = new Span(t("dialogue.orderHint"));
 			hint.getStyle().set("color", "var(--lumo-secondary-text-color)");
 			content.add(hint);
 		}
@@ -142,9 +141,8 @@ class DialoguePanel extends VerticalLayout {
 	}
 
 	private HorizontalLayout createRequestRow(DeepGame game, Review review) {
-		Button start = new Button(review == null ? "Dialoge bewerten lassen" : "Neu bewerten lassen");
-		start.setTooltipText("Aletheia sucht Widersprüche und Auffälligkeiten und vergleicht die Aussagen mit den Zugdaten, "
-				+ "dauert ein bis drei Minuten");
+		Button start = new Button(review == null ? t("dialogue.review") : t("dialogue.reviewAgain"));
+		start.setTooltipText(t("dialogue.reviewHint"));
 		if (review == null) {
 			start.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
 		}
@@ -163,7 +161,7 @@ class DialoguePanel extends VerticalLayout {
 				waitForRequest(game, showState);
 			}
 			catch (IOException exc) {
-				Notification.show("Auftrag nicht gespeichert: " + exc.getMessage(), 8000, Notification.Position.MIDDLE);
+				Notification.show(t("common.requestNotSaved", exc.getMessage()), 8000, Notification.Position.MIDDLE);
 			}
 		});
 		if (isRequestOpen(game)) {
@@ -206,25 +204,25 @@ class DialoguePanel extends VerticalLayout {
 	}
 
 	private static VerticalLayout createReview(Review review, MessageList list) {
-		VerticalLayout layout = new VerticalLayout(new H4("Widersprüche und Auffälligkeiten"));
+		VerticalLayout layout = new VerticalLayout(new H4(t("dialogue.findings")));
 		layout.setPadding(false);
 		layout.setSpacing(false);
 		review.summary().forEach(paragraph -> layout.add(new Paragraph(paragraph)));
 		if (review.findings().isEmpty()) {
-			layout.add(new Span("Keine Widersprüche oder Auffälligkeiten gefunden."));
+			layout.add(new Span(t("dialogue.noFindings")));
 			return layout;
 		}
 		UnorderedList findings = new UnorderedList();
 		for (Finding finding : review.findings()) {
-			Span title = new Span(String.format("%s (%s, %s): %s", finding.kind(), finding.player(), finding.confidence(),
+			Span title = new Span(String.format("%s (%s, %s): %s", data(finding.kind()), finding.player(), data(finding.confidence()),
 					finding.title()));
 			title.getStyle().set("font-weight", "600");
 			Paragraph text = new Paragraph(finding.text());
 			text.getStyle().set("margin", "0");
-			HorizontalLayout sources = new HorizontalLayout(new Span("Nachrichten:"));
+			HorizontalLayout sources = new HorizontalLayout(new Span(t("dialogue.sources")));
 			sources.setWrap(true);
 			finding.messages().forEach(id -> list.find(id).ifPresent(message -> {
-				Button jump = new Button(String.format("Zug %d %s %s", message.turn(), isOwn(message) ? "an" : "von",
+				Button jump = new Button(t("dialogue.jump", message.turn(), isOwn(message) ? t("common.to") : t("common.from"),
 						partners(message)), event -> list.jumpTo(message));
 				jump.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
 				sources.add(jump);
@@ -233,7 +231,7 @@ class DialoguePanel extends VerticalLayout {
 			item.getStyle().set("margin-bottom", "var(--lumo-space-s)");
 			findings.add(item);
 		}
-		Span written = new Span("Bewertet von Aletheia am " + review.written().replace('T', ' ').substring(0, 16));
+		Span written = new Span(t("dialogue.reviewed", review.written().replace('T', ' ').substring(0, 16)));
 		written.getStyle().set("color", "var(--lumo-secondary-text-color)");
 		layout.add(findings, written);
 		return layout;
@@ -249,11 +247,12 @@ class DialoguePanel extends VerticalLayout {
 				<div style="color: var(--lumo-error-text-color); font-size: var(--lumo-font-size-s)">${item.findings}</div>
 				</div>""";
 
+		private final String allPartners = t("dialogue.allPlayers");
 		private final List<Message> messages;
 		private final Grid<Message> grid = new Grid<>();
 		private final Select<String> partner = new Select<>();
-		private final Checkbox strategyOnly = new Checkbox("nur Pläne und Strategien");
-		private final Checkbox findingsOnly = new Checkbox("nur mit Befund");
+		private final Checkbox strategyOnly = new Checkbox(t("dialogue.strategyOnly"));
+		private final Checkbox findingsOnly = new Checkbox(t("dialogue.findingsOnly"));
 		private List<Message> visible = List.of();
 
 		MessageList(List<Message> messages, List<Finding> findings, Set<String> strategyTexts) {
@@ -261,12 +260,12 @@ class DialoguePanel extends VerticalLayout {
 			setPadding(false);
 			Map<Long, String> notes = new HashMap<>();
 			findings.forEach(finding -> new HashSet<>(finding.messages())
-					.forEach(id -> notes.merge(id, finding.kind() + ": " + finding.title(), (a, b) -> a + " · " + b)));
+					.forEach(id -> notes.merge(id, data(finding.kind()) + ": " + finding.title(), (a, b) -> a + " · " + b)));
 
-			partner.setLabel("Mitspieler");
-			partner.setItems(Stream.concat(Stream.of(ALL_PARTNERS), messages.stream().flatMap(message -> message.recipients().stream())
+			partner.setLabel(t("dialogue.partner"));
+			partner.setItems(Stream.concat(Stream.of(allPartners), messages.stream().flatMap(message -> message.recipients().stream())
 					.distinct().sorted(String.CASE_INSENSITIVE_ORDER)).toList());
-			partner.setValue(ALL_PARTNERS);
+			partner.setValue(allPartners);
 			findingsOnly.setVisible(!notes.isEmpty());
 			Span count = new Span();
 
@@ -275,19 +274,19 @@ class DialoguePanel extends VerticalLayout {
 			grid.setSelectionMode(Grid.SelectionMode.NONE);
 			grid.addColumn(LitRenderer.<Message>of(TEMPLATE)
 					.withProperty("own", DialoguePanel::isOwn)
-					.withProperty("head", message -> String.format("Zug %d · %s %s", message.turn(), isOwn(message) ? "an" : "von",
+					.withProperty("head", message -> t("dialogue.head", message.turn(), isOwn(message) ? t("common.to") : t("common.from"),
 							String.join(", ", message.recipients().stream().distinct().toList())))
 					.withProperty("text", Message::text)
 					.withProperty("findings", message -> message.id() == null ? "" : notes.getOrDefault(message.id(), "")));
 
 			Runnable filter = () -> {
 				visible = messages.stream()
-						.filter(message -> ALL_PARTNERS.equals(partner.getValue()) || message.recipients().contains(partner.getValue()))
+						.filter(message -> allPartners.equals(partner.getValue()) || message.recipients().contains(partner.getValue()))
 						.filter(message -> !strategyOnly.getValue() || strategyTexts.contains(message.turn() + ":" + message.text()))
 						.filter(message -> !findingsOnly.getValue() || message.id() != null && notes.containsKey(message.id()))
 						.toList();
 				grid.setItems(visible);
-				count.setText(String.format("%d von %d Nachrichten", visible.size(), messages.size()));
+				count.setText(t("dialogue.count", visible.size(), messages.size()));
 			};
 			partner.addValueChangeListener(event -> filter.run());
 			strategyOnly.addValueChangeListener(event -> filter.run());
@@ -306,7 +305,7 @@ class DialoguePanel extends VerticalLayout {
 		/** scrolls to the message; filters that hide it are switched off */
 		void jumpTo(Message target) {
 			if (!visible.contains(target)) {
-				partner.setValue(ALL_PARTNERS);
+				partner.setValue(allPartners);
 				strategyOnly.setValue(false);
 				findingsOnly.setValue(false);
 			}
@@ -318,7 +317,7 @@ class DialoguePanel extends VerticalLayout {
 	/** the first two names, for buttons */
 	private static String partners(Message message) {
 		List<String> names = message.recipients().stream().distinct().toList();
-		return names.size() <= 2 ? String.join(", ", names) : String.format("%s und %d weitere", names.get(0), names.size() - 1);
+		return names.size() <= 2 ? String.join(", ", names) : t("dialogue.andOthers", names.get(0), names.size() - 1);
 	}
 
 	private static boolean isOwn(Message message) {

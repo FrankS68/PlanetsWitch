@@ -2,6 +2,7 @@
 <!--
 Jedes Thema beginnt mit „## Titel“. Die Zeile „Seiten: …“ direkt darunter (optional) nennt die
 Routen, auf denen „Wie geht das?“ dieses Thema zuerst zeigt ("" sind die Top Officers).
+Änderungen auch in hilfe_en.md und hilfe_fi.md nachziehen: gleiche Themen, gleiche Reihenfolge.
 -->
 
 ## Erste Schritte
@@ -19,6 +20,9 @@ du im Menü weitergehst, bis du sie mit dem **X** schließt.
 
 Auf dem Handy liegt das Menü hinter dem Knopf oben links. Die Analysen verdecken dort die Seite; mit
 **Zurück** und **Analysen** oben rechts wechselst du hin und her.
+
+Die **Sprache** wählst du unten im Menü. Beim Umschalten lädt die Seite neu und offene Tabs schließen sich.
+Die Texte von Aletheia gibt es nur auf Deutsch.
 
 ## Top Officers
 Seiten: "", topofficers

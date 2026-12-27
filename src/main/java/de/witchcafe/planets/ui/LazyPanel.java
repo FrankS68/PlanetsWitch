@@ -1,5 +1,7 @@
 package de.witchcafe.planets.ui;
 
+import static de.witchcafe.i18n.Texts.t;
+
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -37,7 +39,7 @@ class LazyPanel<T> extends VerticalLayout {
 
 	private void load() {
 		removeAll();
-		add(new Span("Lädt …"));
+		add(new Span(t("common.loading")));
 		UI ui = UI.getCurrent();
 		PlayerDeepAnalysisPanel.poll(ui, 1);
 		new Thread(() -> {
@@ -47,8 +49,8 @@ class LazyPanel<T> extends VerticalLayout {
 			}
 			catch (Exception exc) {
 				System.err.println(exc);
-				access(ui, () -> show(List.of(new Span("Laden von planets.nu fehlgeschlagen: " + exc.getMessage()),
-						new Button("Noch einmal", event -> load()))));
+				access(ui, () -> show(List.of(new Span(t("common.planetsLoadFailed", exc.getMessage())),
+						new Button(t("common.retry"), event -> load()))));
 			}
 		}, "game-tab").start();
 	}

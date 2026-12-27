@@ -5,11 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
 import de.witchcafe.help.Help.Topic;
+import de.witchcafe.i18n.Texts;
 
 /** "Wie geht das?": topics from help/hilfe.md for the current page */
 class HelpTests {
@@ -67,7 +69,15 @@ class HelpTests {
     /** every page has a topic, and topics only name pages that exist */
     @Test
     void mitgelieferteHilfe() {
-        Help help = Help.bundled();
+        Texts.LOCALES.forEach(HelpTests::pruefeHilfe);
+        List<Set<String>> german = Help.bundled(Locale.GERMANY).topics().stream().map(Topic::pages).toList();
+        for (Locale locale : Texts.LOCALES) {
+            assertEquals(german, Help.bundled(locale).topics().stream().map(Topic::pages).toList(), "Themen in " + locale);
+        }
+    }
+
+    private static void pruefeHilfe(Locale locale) {
+        Help help = Help.bundled(locale);
         assertTrue(help.topics().size() >= 10);
         Set<String> pages = Set.of("", "topofficers", "Games", "players", "graph", "playerpairs", "playeranalysis",
                 "analysis", "playermatrix", "details", "events", "rawscores", "shipscores", "ScoreShipss",

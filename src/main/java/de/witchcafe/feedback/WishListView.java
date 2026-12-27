@@ -1,6 +1,9 @@
 package de.witchcafe.feedback;
 
-import java.time.ZoneId;
+import static de.witchcafe.i18n.Texts.t;
+
+import de.witchcafe.i18n.Texts;
+import de.witchcafe.i18n.TranslatedTitle;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
@@ -16,7 +19,6 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.Menu;
-import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.spring.security.AuthenticationContext;
 
@@ -32,19 +34,17 @@ import jakarta.annotation.security.PermitAll;
  * and send those to Vikunja that are not there yet.
  */
 @Route("wuensche")
-@PageTitle("Meine Wünsche")
 @Menu(order = 80, icon = "vaadin:comment-ellipsis-o", title = "Meine Wünsche")
 @PermitAll
-public class WishListView extends VerticalLayout {
+public class WishListView extends VerticalLayout implements TranslatedTitle {
 
-    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
-            .withZone(ZoneId.systemDefault());
+    private final DateTimeFormatter dateFormat = Texts.dateTime();
 
     private final WishService service;
     private final String userId;
     private final boolean admin;
     private final Grid<Wish> grid = new Grid<>();
-    private final Checkbox all = new Checkbox("Wünsche aller Benutzer");
+    private final Checkbox all = new Checkbox(t("wishes.ofAll"));
     private final Button sendPending = new Button("", event -> sendPending());
     private final Span note = new Span();
     /** by task number, empty while they are loaded */
@@ -57,12 +57,12 @@ public class WishListView extends VerticalLayout {
         this.admin = authenticationContext.hasRole(AppRoles.ADMIN);
         setSizeFull();
 
-        Grid.Column<Wish> date = grid.addColumn(wish -> DATE.format(wish.getCreatedAt())).setHeader("Datum")
+        Grid.Column<Wish> date = grid.addColumn(wish -> dateFormat.format(wish.getCreatedAt())).setHeader(t("common.date"))
                 .setAutoWidth(true).setFlexGrow(0);
-        grid.addComponentColumn(WishListView::createText).setHeader("Wunsch").setFlexGrow(1);
-        Grid.Column<Wish> from = grid.addColumn(Wish::getUserName).setHeader("Von").setAutoWidth(true).setFlexGrow(0);
+        grid.addComponentColumn(WishListView::createText).setHeader(t("wishes.wish")).setFlexGrow(1);
+        Grid.Column<Wish> from = grid.addColumn(Wish::getUserName).setHeader(t("wishes.from")).setAutoWidth(true).setFlexGrow(0);
         // fixed width: the states arrive later
-        grid.addColumn(this::describeState).setHeader("Stand").setWidth("7.5rem").setFlexGrow(0);
+        grid.addColumn(this::describeState).setHeader(t("common.state")).setWidth("7.5rem").setFlexGrow(0);
         grid.setSizeFull();
         NarrowScreen.hideColumns(grid, List.of(date));
 
@@ -75,7 +75,7 @@ public class WishListView extends VerticalLayout {
         });
         note.setVisible(false);
 
-        add(new Span("Was mit „Das ist doof“ (unten im Menü) abgeschickt wurde, und wie weit es ist."),
+        add(new Span(t("wishes.intro")),
                 all, sendPending, note, grid);
     }
 
@@ -89,15 +89,15 @@ public class WishListView extends VerticalLayout {
     private void refresh() {
         List<Wish> wishes = service.wishes(userId, admin && all.getValue());
         grid.setItems(wishes);
-        grid.setEmptyStateText("Noch keine Wünsche.");
+        grid.setEmptyStateText(t("wishes.empty"));
         long pending = admin && service.settings().isComplete() ? service.pending() : 0;
         sendPending.setVisible(pending > 0);
-        sendPending.setText(pending + " noch nicht in Vikunja: jetzt schicken");
+        sendPending.setText(t("wishes.sendPending", pending));
     }
 
     private void sendPending() {
         try {
-            Notification.show(service.sendPending() + " nach Vikunja geschickt.");
+            Notification.show(t("wishes.sent", service.sendPending()));
         } catch (VikunjaException e) {
             Notification.show(e.getMessage(), 8000, Notification.Position.MIDDLE);
         }
@@ -110,23 +110,24 @@ public class WishListView extends VerticalLayout {
         List<Wish> wishes = service.wishes(userId, admin);
         CompletableFuture.runAsync(() -> {
             Map<Long, TaskState> loaded = Map.of();
-            String problem = null;
+            VikunjaException problem = null;
             try {
                 loaded = service.states(wishes);
             } catch (VikunjaException e) {
-                // the details (address, rights of the token) are only for admins
-                problem = "Der Stand ist gerade nicht abrufbar" + (admin ? ": " + e.getMessage() : ".");
+                problem = e;
             }
             showStates(ui, loaded, problem);
         });
     }
 
-    private void showStates(UI ui, Map<Long, TaskState> loaded, String problem) {
+    private void showStates(UI ui, Map<Long, TaskState> loaded, VikunjaException problem) {
         try {
             ui.access(() -> {
                 states = loaded;
                 statesLoaded = true;
-                note.setText(problem == null ? "" : problem);
+                // the details (address, rights of the token) are only for admins
+                note.setText(problem == null ? "" : admin ? t("wishes.stateUnavailableBecause", problem.getMessage())
+                        : t("wishes.stateUnavailable"));
                 note.setVisible(problem != null);
                 grid.getDataProvider().refreshAll();
             });
@@ -143,13 +144,13 @@ public class WishListView extends VerticalLayout {
     }
 
     private String describeState(Wish wish) {
-        if (wish.getTaskId() == null) return "notiert";
+        if (wish.getTaskId() == null) return t("wishes.noted");
         TaskState state = states.get(wish.getTaskId());
         if (state == null) return statesLoaded ? "–" : "…";
         return switch (state) {
-            case OPEN -> "offen";
-            case DONE -> "✅ erledigt";
-            case GONE -> "gelöscht";
+            case OPEN -> t("wishes.open");
+            case DONE -> t("wishes.done");
+            case GONE -> t("wishes.gone");
         };
     }
 }

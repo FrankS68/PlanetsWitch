@@ -1,5 +1,8 @@
 package de.witchcafe.planets.ui;
 
+import static de.witchcafe.i18n.Texts.data;
+import static de.witchcafe.i18n.Texts.t;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -49,13 +52,13 @@ class GameDetailsPanel extends TabSheet {
 	/** shown at the top or of no use */
 	private static final Set<String> HIDDEN = Set.of("name", "shortdescription", "description", "password", "lastbackuppath");
 
-	/** tab titles by the kind of score, in the order of the tabs */
+	/** keys of the tab titles by the kind of score, in the order of the tabs */
 	private static final Map<String, String> CHARTS = new LinkedHashMap<>();
 	static {
-		CHARTS.put("planets", "Planets Chart");
-		CHARTS.put("capitalships", "Capitalships Chart");
-		CHARTS.put("freighters", "Freighters Chart");
-		CHARTS.put("starbases", "Starbases Chart");
+		CHARTS.put("planets", "gameDetails.chart.planets");
+		CHARTS.put("capitalships", "gameDetails.chart.capitalships");
+		CHARTS.put("freighters", "gameDetails.chart.freighters");
+		CHARTS.put("starbases", "gameDetails.chart.starbases");
 	}
 
 	private final String gameId;
@@ -86,20 +89,20 @@ class GameDetailsPanel extends TabSheet {
 		this.allPlayersButton = allPlayersButton;
 		setWidthFull();
 		details.setPadding(false);
-		add("Details", details);
+		add(t("gameDetails.details"), details);
 		PlayerMatrixPanel matrix = new PlayerMatrixPanel(matrixService);
-		Tab matrixTab = add("Spieler-Matrix", matrix);
-		matrixTab.setTooltipText("Wer von den Spielern schon mit wem gespielt hat");
+		Tab matrixTab = add(t("gameDetails.matrix"), matrix);
+		matrixTab.setTooltipText(t("gameDetails.matrixHint"));
 		LazyPanel<List<Event>> events = new LazyPanel<>(() -> gamesService.getEventsByGameid(gameId), GameEventsView::createEvents);
 		LazyPanel<Scores> scores = new LazyPanel<>(() -> new Scores(gamesService.getScoresByGameid(gameId),
 				gamesService.getOccupancies(gameId, gamesService.loadGameDetails(gameId))), GameDetailsPanel::createScores);
 		Map<Tab, LazyPanel<?>> lazyTabs = new HashMap<>();
-		lazyTabs.put(add("Game Events", events), events);
-		lazyTabs.put(add("Game Scores", scores), scores);
+		lazyTabs.put(add(t("gameDetails.events"), events), events);
+		lazyTabs.put(add(t("gameDetails.scores"), scores), scores);
 		CHARTS.forEach((type, title) -> {
 			LazyPanel<List<SlotSeries>> chart = new LazyPanel<>(() -> gamesService.getScoreSeries(gameId, type),
 					series -> ScoreChartView.createChart(series, type));
-			lazyTabs.put(add(title, chart), chart);
+			lazyTabs.put(add(t(title), chart), chart);
 		});
 		// all of them ask planets.nu, the matrix even for the history of every player, so only when it is wanted
 		addSelectedChangeListener(event -> {
@@ -129,7 +132,7 @@ class GameDetailsPanel extends TabSheet {
 	/** planets.nu takes some seconds to answer, so it is asked in the background */
 	private void load() {
 		details.removeAll();
-		details.add(new Span("Lädt …"));
+		details.add(new Span(t("common.loading")));
 		UI ui = UI.getCurrent();
 		PlayerDeepAnalysisPanel.poll(ui, 1);
 		new Thread(() -> {
@@ -150,11 +153,11 @@ class GameDetailsPanel extends TabSheet {
 				PlayerDeepAnalysisPanel.poll(ui, -1);
 				details.removeAll();
 				if (failure != null) {
-					details.add(new Span("Laden von planets.nu fehlgeschlagen: " + failure), new Button("Noch einmal", event -> load()),
+					details.add(new Span(t("common.planetsLoadFailed", failure)), new Button(t("common.retry"), event -> load()),
 							createAnalyses());
 				}
 				else if (loaded == null || !(loaded.get("game") instanceof Map<?, ?> game)) {
-					details.add(new Span(String.format("Kein Spiel mit ID %s bei planets.nu gefunden.", gameId)), createAnalyses());
+					details.add(new Span(t("gameDetails.notAtPlanets", gameId)), createAnalyses());
 				}
 				else {
 					show(game, createRows(maps(loaded.get("players")), stays));
@@ -165,9 +168,10 @@ class GameDetailsPanel extends TabSheet {
 
 	private void show(Map<?, ?> game, List<PlayerRow> players) {
 		details.add(new H3(String.format("%s [%s]", text(game, "name"), gameId)));
-		details.add(new Span(String.format("%s · Zug %s · erstellt %s%s", text(game, "statusname"), text(game, "turn"),
-				text(game, "datecreated"), text(game, "dateended").isEmpty() || !"Finished".equals(text(game, "statusname")) ? ""
-						: " · beendet " + text(game, "dateended"))));
+		details.add(new Span(text(game, "dateended").isEmpty() || !"Finished".equals(text(game, "statusname"))
+				? t("gameDetails.status", text(game, "statusname"), text(game, "turn"), text(game, "datecreated"))
+				: t("gameDetails.statusEnded", text(game, "statusname"), text(game, "turn"), text(game, "datecreated"),
+						text(game, "dateended"))));
 		details.add(createAnalyses());
 		if (!text(game, "shortdescription").isEmpty()) {
 			details.add(new H4(text(game, "shortdescription")));
@@ -175,7 +179,7 @@ class GameDetailsPanel extends TabSheet {
 		// the text comes from the creator of the game
 		details.add(new Html("<div>" + Jsoup.clean(text(game, "description"), Safelist.basic()) + "</div>"));
 
-		details.add(new H4("Spieler"));
+		details.add(new H4(t("common.player")));
 		List<String> usernames = usernames(players);
 		if (!usernames.isEmpty()) {
 			details.add(allPlayersButton.apply(usernames));
@@ -183,13 +187,13 @@ class GameDetailsPanel extends TabSheet {
 		details.add(createPlayers(players, "Finished".equals(text(game, "statusname"))));
 
 		Grid<String> values = new Grid<>();
-		values.addColumn(key -> key).setHeader("Angabe").setAutoWidth(true).setFlexGrow(0);
-		values.addColumn(key -> text(game, key)).setHeader("Wert");
+		values.addColumn(key -> key).setHeader(t("gameDetails.key")).setAutoWidth(true).setFlexGrow(0);
+		values.addColumn(key -> text(game, key)).setHeader(t("common.value"));
 		values.addThemeVariants(GridVariant.LUMO_COMPACT, GridVariant.LUMO_ROW_STRIPES, GridVariant.LUMO_WRAP_CELL_CONTENT);
 		values.setAllRowsVisible(true);
 		values.setItems(game.keySet().stream().map(String::valueOf)
 				.filter(key -> !HIDDEN.contains(key) && !text(game, key).isEmpty()).toList());
-		Details all = new Details("Alle Angaben", values);
+		Details all = new Details(t("gameDetails.allValues"), values);
 		all.setWidthFull();
 		details.add(all);
 	}
@@ -199,10 +203,10 @@ class GameDetailsPanel extends TabSheet {
 		row.setWrap(true);
 		List<GameAnalysis> analyses = analysisService.findByGame(Long.parseLong(gameId));
 		if (analyses.isEmpty()) {
-			row.add(new Span("Für dieses Spiel gibt es noch keine Spielanalyse."));
+			row.add(new Span(t("gameDetails.noAnalysis")));
 		}
 		analyses.forEach(analysis -> {
-			Button button = new Button("Spielanalyse " + analysis.username(), event -> openAnalysis.accept(analysis));
+			Button button = new Button(t("gameDetails.analysisOf", analysis.username()), event -> openAnalysis.accept(analysis));
 			button.addThemeVariants(ButtonVariant.LUMO_PRIMARY, ButtonVariant.LUMO_SMALL);
 			button.setTooltipText(analysis.getLabel());
 			row.add(button);
@@ -250,12 +254,12 @@ class GameDetailsPanel extends TabSheet {
 
 	private Grid<PlayerRow> createPlayers(List<PlayerRow> rows, boolean finished) {
 		Grid<PlayerRow> grid = new Grid<>();
-		grid.addColumn(row -> text(row.slot(), "id")).setHeader("Slot").setAutoWidth(true).setFlexGrow(0);
-		grid.addColumn(row -> row.stay() != null ? row.stay().username() : "open".equals(text(row.slot(), "username")) ? "frei"
-				: text(row.slot(), "username")).setHeader("Spieler").setAutoWidth(true);
-		grid.addColumn(row -> row.stay() == null ? "" : row.stay().turns()).setHeader("Züge").setAutoWidth(true);
+		grid.addColumn(row -> text(row.slot(), "id")).setHeader(t("common.slot")).setAutoWidth(true).setFlexGrow(0);
+		grid.addColumn(row -> row.stay() != null ? row.stay().username() : "open".equals(text(row.slot(), "username")) ? t("gameDetails.free")
+				: text(row.slot(), "username")).setHeader(t("common.player")).setAutoWidth(true);
+		grid.addColumn(row -> row.stay() == null ? "" : row.stay().turns()).setHeader(t("common.turns")).setAutoWidth(true);
 		grid.addComponentColumn(row -> row.stay() == null || !row.lastOfName() ? new Span()
-				: playerButton.apply(row.stay().username())).setHeader("Spieleranalyse").setAutoWidth(true);
+				: playerButton.apply(row.stay().username())).setHeader(t("common.playerAnalysis")).setAutoWidth(true);
 		if (finished) {
 			// the turns of running games are locked
 			grid.addComponentColumn(row -> {
@@ -268,20 +272,20 @@ class GameDetailsPanel extends TabSheet {
 				if (!exists && !canRequest) {
 					return new Span();
 				}
-				Button button = new Button(exists ? "ansehen" : "erstellen …", event -> openPostmortem.accept(slot, username));
+				Button button = new Button(exists ? t("gameDetails.view") : t("gameDetails.create"), event -> openPostmortem.accept(slot, username));
 				button.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE, ButtonVariant.LUMO_SMALL);
-				button.setAriaLabel("Post-mortem " + username);
+				button.setAriaLabel(t("gameDetails.postmortemOf", username));
 				return button;
-			}).setHeader("Post-mortem").setAutoWidth(true);
+			}).setHeader(t("gameDetails.postmortem")).setAutoWidth(true);
 		}
 		grid.addColumn(row -> PlayerMatrixPanel.race(row.stay() == null ? text(row.slot(), "raceid") : row.stay().raceid()))
-				.setHeader("Rasse").setAutoWidth(true);
-		grid.addColumn(row -> row.stay() == null ? "" : row.stay().end() != null ? row.stay().end() : finished ? "bis zum Ende" : "spielt")
-				.setHeader("Verbleib").setAutoWidth(true);
-		addScore(grid, "Platz", "finishrank");
-		addScore(grid, "Planeten", "planets");
-		addScore(grid, "Schiffe", "ships");
-		addScore(grid, "Starbases", "starbases");
+				.setHeader(t("common.race")).setAutoWidth(true);
+		grid.addColumn(row -> row.stay() == null ? "" : row.stay().end() != null ? data(row.stay().end()) : finished ? t("gameDetails.untilEnd") : t("gameDetails.playing"))
+				.setHeader(t("gameDetails.fate")).setAutoWidth(true);
+		addScore(grid, t("common.rank"), "finishrank");
+		addScore(grid, t("common.planets"), "planets");
+		addScore(grid, t("gameDetails.ships"), "ships");
+		addScore(grid, t("common.starbases"), "starbases");
 		grid.addThemeVariants(GridVariant.LUMO_COMPACT, GridVariant.LUMO_ROW_STRIPES);
 		grid.setAllRowsVisible(true);
 		grid.setItems(rows);

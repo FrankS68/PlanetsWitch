@@ -75,7 +75,7 @@ public class WishService {
      * Returns the name of the project.
      */
     public String test(String baseUrl, @Nullable Long projectId, @Nullable String newToken) {
-        if (projectId == null || projectId <= 0) throw new VikunjaException("Bitte die Nummer des Projekts eintragen.");
+        if (projectId == null || projectId <= 0) throw new VikunjaException("vikunja.error.projectNumber");
         String token = newToken != null && !newToken.isBlank() ? newToken.strip() : settings().target().token();
         return client.projectTitle(new Target(baseUrl, projectId, token));
     }
@@ -103,7 +103,7 @@ public class WishService {
     /** Creates the missing tasks, oldest first; stops at the first error. Returns how many were created. */
     public synchronized int sendPending() {
         VikunjaSettings settings = settings();
-        if (!settings.isComplete()) throw new VikunjaException("Vikunja ist noch nicht eingerichtet.");
+        if (!settings.isComplete()) throw new VikunjaException("vikunja.error.notSetUpYet");
         List<Wish> pending = wishes.findByTaskIdIsNullOrderByCreatedAtAsc();
         pending.forEach(wish -> createTask(settings, wish));
         return pending.size();
@@ -128,7 +128,7 @@ public class WishService {
         List<Long> taskIds = list.stream().map(Wish::getTaskId).filter(id -> id != null).distinct().toList();
         if (taskIds.isEmpty()) return states;
         VikunjaSettings settings = settings();
-        if (!settings.isComplete()) throw new VikunjaException("Vikunja ist nicht eingerichtet.");
+        if (!settings.isComplete()) throw new VikunjaException("vikunja.error.notSetUp");
         client.checkToken(settings.target());
         taskIds.forEach(id -> states.put(id, client.taskState(settings.target(), id)));
         return states;

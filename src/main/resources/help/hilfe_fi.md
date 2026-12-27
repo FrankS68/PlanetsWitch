@@ -1,0 +1,197 @@
+# Planetswitchin ohje
+<!--
+Finnish version of hilfe.md: same topics in the same order. The line “Seiten: …” stays as it is, it
+names the routes and is not shown.
+-->
+
+## Alkuun pääseminen
+
+Planetswitch analysoi **planets.nu**-palvelun pelejä ja pelaajia. Valikon sivut:
+
+- **Parhaat upseerit:** kunkin rodun parhaat ja heidän arvojensa kehitys
+- **Peliluettelo** ja **Pelaajaluettelo:** kaikki ladatut pelit ja pelaajat
+- **Konstellaatiot:** kuka oli kenenkin kanssa missäkin pelissä, graafina
+- **Pelaajaparit:** ketkä ovat pelanneet yhdessä erityisen usein
+- **Pelaaja-analyysi** ja **Pelianalyysi:** valmiit analyysit luettavaksi
+
+Tiedot ja analyysit avautuvat **välilehtenä oikealle** sivun viereen. Välilehdet pysyvät auki, kun
+siirryt valikossa eteenpäin, kunnes suljet ne painikkeella **X**.
+
+Puhelimessa valikko on vasemman yläkulman painikkeen takana. Siellä analyysit peittävät sivun; oikean
+yläkulman painikkeilla **Takaisin** ja **Analyysit** vaihdat niiden välillä.
+
+**Kielen** valitset valikon alaosasta. Vaihto lataa sivun uudelleen ja sulkee avoimet välilehdet.
+Aletheian kirjoittamat tekstit ovat saatavilla vain saksaksi.
+
+## Parhaat upseerit
+Seiten: "", topofficers
+
+Valitse ylhäältä **Rotu**: taulukko näyttää tämän rodun nykyiset parhaat upseerit ja sen alla oleva kaavio
+heidän kehityksensä. Kohdassa **Arvo** päätät, mitä kaavio näyttää: luokitus, sijoitus, kokemus vai
+upotettu tonnisto.
+
+Jokaisella rivillä:
+
+- **Graafi** näyttää pelaajan konstellaatioissa.
+- **Pelit** näyttää hänen pelinsä peliluettelossa.
+- Sarakkeen **Pelaaja-analyysi** painike avaa hänen analyysinsä välilehteen.
+
+## Pelien etsiminen ja katselu
+Seiten: Games, details
+
+- **Haku:** **Peliluettelon** hakukenttä hakee nimestä ja tilasta, esim. ”Finished” löytää päättyneet pelit.
+- **Lajittelu:** napsauta sarakkeen otsikkoa.
+- **Tiedot:** Pelin napsautus avaa kuvauksen, pelaajat ja kaikki tiedot välilehteen. Ne haetaan
+  tuoreina palvelusta planets.nu, mikä kestää muutaman sekunnin.
+- **Pelaajamatriisi** on tietojen toinen välilehti (katso oma aiheensa).
+- Muut välilehdet näyttävät pelin tapahtumat, pistetaulukon ja kaaviot.
+
+Jos tulet parhaista upseereista painikkeella **Pelit**, näet vain tämän pelaajan pelit. **näytä kaikki
+pelit** poistaa rajauksen.
+
+## Pelin pisteet ja kaaviot
+Seiten: rawscores, shipscores, ScoreShipss, events
+
+Napsauta peliä **Peliluettelossa** ja valitse tiedoista välilehti. Tiedot haetaan palvelusta planets.nu
+ensimmäisellä napsautuksella, mikä kestää muutaman sekunnin.
+
+- **Pelin pisteet:** planeetat, tähtitukikohdat, sota-alukset ja rahtialukset vuoroittain ja paikoittain
+- **Planeetta-, sota-alus-, rahtialus-** ja **tähtitukikohtakaavio:** sama arvo kaikille paikoille kaaviona
+- **Pelin tapahtumat:** mitä tapahtui milloin, esim. liittymiset, liitot, luovutukset ja voitto; uusin on ylimpänä
+
+Kaavioissa **piste ja nimi** tarkoittaa: tästä eteenpäin paikalla pelaa joku toinen. **Katkoviiva**
+tarkoittaa: paikka oli tyhjä.
+
+## Pelaajien etsiminen
+Seiten: players
+
+**Pelaajaluettelo** näyttää kaikki ladatut pelaajat. Otsikon napsautus lajittelee. Sarakkeen
+**Pelaaja-analyysi** painike avaa analyysin välilehteen; jos sitä ei vielä ole, se luodaan ensin.
+
+Puuttuuko pelaaja? Etsi **Konstellaatioista** peli, jossa hän on mukana, napsauta sitä hiiren oikealla
+painikkeella ja valitse **Lataa pelaajat**.
+
+## Konstellaatiot: graafin lukeminen
+Seiten: graph
+
+Graafi yhdistää pelaajat, pelit ja parhaat upseerit. Avattaessa se näyttää kunkin rodun kolme ensimmäistä
+ja pelit, joissa useampi heistä on kohdannut.
+
+- **Keltaiset** pelit ovat päättyneet, **vihreät** eivät. Parhaat upseerit ovat violetteja kolmioita.
+- **Liikuttaminen:** vedä hiiren painike painettuna, zoomaa hiiren rullalla.
+- **Pelit alkaen:** näyttää vain tästä päivästä alkaen luodut pelit (aluksi viimeiset kuusi kuukautta).
+  Tyhjennä kenttä nähdäksesi kaikki.
+
+**Hiiren oikea painike pelin päällä:** lataa pelaajat, avaa pisteet, näytä tiedot, lataa arkisto.
+
+**Hiiren oikea painike pelaajan päällä:** lataa käynnissä olevat pelit tai koko historia, arkistoi päättyneet
+pelit, avaa pelaaja-analyysi.
+
+Näin ladatut tiedot lisätään graafiin. Jos näet sen jälkeen odotettua vähemmän, syynä on usein kentän
+**Pelit alkaen** päivämäärä.
+
+## Konstellaatiot: suodattaminen ja hakujen tallennus
+Seiten: graph
+
+Painike **Suodatin** avaa ehdot.
+
+1. Lisää **+ Ehto** ja valitse nimiö, ominaisuus, operaattori ja arvo, esim. `Player`, `name`, `=` ja
+   nimi. Erota `IN`-ehdossa useat arvot pilkuilla.
+2. **+ Ryhmä** yhdistää ehtoja sanoilla JA tai TAI.
+3. **Käytä** näyttää tuloksen.
+
+Huomioi pelaajien nimissä isot ja pienet kirjaimet. Näin nimetyille pelaajille sovellus lataa myös heidän
+uusimmat pelinsä palvelusta planets.nu.
+
+**Tallennus:** kirjoita suodattimeen nimi ja valitse **Tallenna**. Haut ovat yksityisiä; kun valitset
+**Julkinen**, kaikki näkevät ne. Saat ne takaisin ylhäältä kohdasta **Tallennettu haku**.
+
+## Pelaajaparit
+Seiten: playerpairs
+
+Näyttää, ketkä kaksi pelaajaa olivat usein samoissa peleissä.
+
+- **Yhteisiä pelejä vähintään** määrää, mistä alkaen pari näytetään.
+- **Pelaaja** rajaa luettelon nimeen, osa nimestä riittää.
+- **Parin** napsautus näyttää yhteiset pelit sekä kummankin rodun ja sijoituksen, **pelin** napsautus
+  sen tiedot.
+
+Mukaan lasketaan vain tietokantaan ladatut pelaajat. Luku ei kerro, olivatko he liittolaisia.
+
+## Pelaajamatriisi: kuka tuntee kenet?
+Seiten: playermatrix, details
+
+Matriisi näyttää yhdestä pelistä, ketkä sen pelaajista ovat jo pelanneet yhdessä. Löydät sen pelin tietojen
+toisena välilehtenä.
+
+- Luku laskee muut pelit, joissa molemmat olivat mukana **samaan aikaan**.
+- Luvun napsautus luettelee nämä pelit.
+- **?** tarkoittaa: pelaajan historiaa ei voitu ladata.
+
+Anonyymeissä peleissä nimet eivät ole tiedossa, joten matriisi jää tyhjäksi.
+
+## Pelaaja-analyysi
+Seiten: playeranalysis, players
+
+Pelaajan napsautus luettelossa avaa hänen analyysinsä välilehteen. Siinä on kolme osaa:
+
+- **Yleiskatsaus:** viimeisten päättyneiden pelien tulokset ja kulku. Kohdassa **Pelin kulku** valitset
+  pelin, kohdassa **Arvot** siihen liittyvän kaavion.
+- **Syväanalyysi:** miten pelaaja kirjoittaa ja pelaa, Aletheian arvio ja vastaukset vakiokysymyksiin
+- **Dialogit:** kaikki pelin viestit aikajärjestyksessä, ristiriitoineen ja poikkeavuuksineen
+
+Jos pelaaja ei ole luettelossa, analyysin painike löytyy **Pelaajaluettelosta**, **Parhaista
+upseereista** ja pelin tiedoista.
+
+**Aletheia** on tekoäly, joka kirjoittaa arviot. Se voi erehtyä; vieressä olevat luvut tulevat
+vuorotiedoista. Se kirjoittaa saksaksi.
+
+## Pelianalyysi
+Seiten: analysis
+
+Arvioi huippu-upseerin vuorot yhdessä pelissä. Pelin napsautus luettelossa avaa analyysin
+välilehteen:
+
+- **Talous:** kaivokset, tehtaat, planeetat, raha ja mineraalit vuoroittain
+- **Teknologia:** milloin mitäkin tähtitukikohtaa parannettiin
+- **Alukset:** mitä rakennettiin ja millä varustuksella
+- **Yhteydet** ja **Viestit:** kuka kirjoitti kenelle ja milloin
+
+## Post mortem: miksi peli päättyi näin?
+Seiten: details, Games
+
+**Päättyneissä** peleissä tietojen pelaajataulukossa on sarake **Post mortem**. **näytä** avaa
+valmiin, **luo …** tarjoaa mahdollisuuden tehdä sellaisen.
+
+Se näyttää käännekohdat, mikä meni hyvin, mikä maksoi pelin ja mitä voisi ensi kerralla tehdä toisin,
+sekä vertailun voittajiin ja vastustajiin ja menetetyt alukset ja planeetat.
+
+Post mortemit, pelaajakansiot ja dialogien arviointi kestävät muutaman minuutin. Jos painike puuttuu, vain
+ylläpitäjät saavat käynnistää tällaisia pyyntöjä tällä palvelimella.
+
+## Tämä on tyhmää: toiveiden lähettäminen
+Seiten: wuensche
+
+Häiritseekö jokin, puuttuuko jotain tai onko jokin epäselvää? Napsauta valikon alaosasta **Tämä on tyhmää**,
+kirjoita asia lyhyesti ja lähetä se. Sivu, jolla olet, ja nimesi lähetetään mukana.
+
+Kohdassa **Omat toiveet** näet, mitä olet lähettänyt ja mikä on tilanne:
+
+- **kirjattu:** saapunut, mutta sitä ei ole vielä luotu tehtäväksi
+- **avoin:** tehtävälistalla
+- **valmis:** tehty
+
+## Syväanalyysin kysymykset (vain ylläpitäjille)
+Seiten: vertiefung-fragen
+
+Jokainen pelaajakansio pelaaja-analyysin välilehdellä **Syväanalyysi** vastaa näihin kysymyksiin. Kirjoita uusi
+kysymys ylhäällä olevaan kenttään ja valitse **Lisää kysymys**: Aletheia vastaa siihen seuraavilla ajokerroillaan.
+
+## Käyttäjien, kirjautumisen ja toiveiden asetukset (vain ylläpitäjille)
+Seiten: admin
+
+- **Käyttäjät:** hyväksy uudet tilit, vaihda rooli, estä
+- **Kirjautuminen:** anna Discordin ja muiden palvelujen tunnistetiedot
+- **Toiveet (Vikunja):** anna Vikunjan osoite, projekti ja API-tunniste, niin jokaisesta toiveesta tulee
+  tehtävä. Ilman Vikunjaa toiveet näkyvät vain kohdassa **Omat toiveet**. Sieltä ne voi lähettää
+  myöhemmin.

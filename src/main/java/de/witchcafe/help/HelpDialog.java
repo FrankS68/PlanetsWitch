@@ -1,5 +1,7 @@
 package de.witchcafe.help;
 
+import static de.witchcafe.i18n.Texts.t;
+
 import java.util.List;
 
 import com.vaadin.flow.component.button.Button;
@@ -33,13 +35,13 @@ public class HelpDialog extends Dialog {
     public HelpDialog(Help help, String route) {
         this.help = help;
         this.route = route;
-        setHeaderTitle("❓ Wie geht das?");
+        setHeaderTitle(t("help.title"));
         setWidth("min(1000px, 95vw)");
         setHeight("min(720px, 90vh)");
         setResizable(true);
         setDraggable(true);
 
-        search.setPlaceholder("Suchen, z. B. „Filter“");
+        search.setPlaceholder(t("help.search"));
         search.setPrefixComponent(VaadinIcon.SEARCH.create());
         search.setClearButtonVisible(true);
         search.setValueChangeMode(ValueChangeMode.LAZY);
@@ -60,12 +62,12 @@ public class HelpDialog extends Dialog {
         body.setSizeFull();
         add(body);
 
-        Button close = new Button("Schließen", e -> close());
+        Button close = new Button(t("common.close"), e -> close());
         close.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
         getFooter().add(close);
 
         help.start(route).ifPresentOrElse(this::show,
-                () -> content.add(new Span("Keine Hilfe vorhanden.")));
+                () -> content.add(new Span(t("help.none"))));
         showList();
     }
 
@@ -77,13 +79,13 @@ public class HelpDialog extends Dialog {
         if (!searching) {
             List<Topic> here = help.forPage(route);
             if (!here.isEmpty()) {
-                list.add(caption("Zu dieser Seite"));
+                list.add(caption(t("help.thisPage")));
                 here.forEach(t -> list.add(entry(t)));
-                list.add(caption("Alle Themen"));
+                list.add(caption(t("help.allTopics")));
             }
         }
         if (topics.isEmpty()) {
-            list.add(new Span("Nichts gefunden."));
+            list.add(new Span(t("help.notFound")));
             return;
         }
         topics.forEach(t -> list.add(entry(t)));

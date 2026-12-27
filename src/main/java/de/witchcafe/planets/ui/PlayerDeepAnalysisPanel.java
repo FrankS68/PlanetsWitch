@@ -1,5 +1,8 @@
 package de.witchcafe.planets.ui;
 
+import static de.witchcafe.i18n.Texts.data;
+import static de.witchcafe.i18n.Texts.t;
+
 import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
@@ -72,9 +75,8 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 
 	private void showMissing() {
 		removeAll();
-		add(new Paragraph(String.format("Für %s gibt es noch keine Vertiefung. Sie lädt die eigenen Züge der letzten "
-				+ "Spiele von planets.nu (etwa eine Minute) und wertet Nachrichten, Bauten und Wirtschaft aus.", username)));
-		add(createRunButton("Vertiefung erzeugen"));
+		add(new Paragraph(t("deep.missing", username)));
+		add(createRunButton(t("deep.create")));
 	}
 
 	private Button createRunButton(String label) {
@@ -83,7 +85,7 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 		run.addClickListener(event -> {
 			UI ui = UI.getCurrent();
 			poll(ui, 1);
-			run.setText("Läuft …");
+			run.setText(t("common.running"));
 			new Thread(() -> {
 				String error = null;
 				try {
@@ -98,7 +100,7 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 				ui.access(() -> {
 					poll(ui, -1);
 					if (failure != null) {
-						Notification.show("Vertiefung fehlgeschlagen: " + failure, 8000, Notification.Position.MIDDLE);
+						Notification.show(t("deep.failed", failure), 8000, Notification.Position.MIDDLE);
 						run.setText(label);
 						run.setEnabled(true);
 						return;
@@ -113,22 +115,21 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 	private void show(PlayerDeepAnalysis deep) {
 		removeAll();
 		List<DeepGame> games = deep.games();
-		HorizontalLayout header = new HorizontalLayout(new H3("Kommunikation und Spielverhalten"),
-				new Span(String.format("%d Spiele, Stand %s", games.size(), deep.generated())), createRunButton("Nur Zahlen neu laden"));
+		HorizontalLayout header = new HorizontalLayout(new H3(t("deep.title")),
+				new Span(t("deep.asOf", games.size(), deep.generated())), createRunButton(t("deep.reload")));
 		header.setAlignItems(FlexComponent.Alignment.BASELINE);
 		add(header);
 		if (requestService.mayRequest(admin)) {
 			add(createRequestRow(deep));
 		}
 
-		add(new H4("Einschätzung von Aletheia"));
+		add(new H4(t("deep.assessment")));
 		if (deep.notes() == null || deep.notes().isEmpty()) {
-			add(new Span("Noch keine. Aletheia schreibt sie bei ihrem nächsten Lauf für dieses Dossier, zusammen mit "
-					+ "den Antworten auf die Fragen."));
+			add(new Span(t("deep.noAssessment")));
 		}
 		else {
 			if (deep.notesDataSince() == null || !deep.notesDataSince().equals(deep.dataSince())) {
-				Span outdated = new Span("Veraltet: seitdem sind neue Spiele dazugekommen, Aletheia erneuert sie.");
+				Span outdated = new Span(t("deep.outdated"));
 				outdated.getStyle().set("color", "var(--lumo-warning-text-color, var(--lumo-error-text-color))");
 				add(outdated);
 			}
@@ -136,11 +137,11 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 		}
 		add(createAnswers(deep));
 
-		add(new H4("Kommunikation"));
+		add(new H4(t("deep.communication")));
 		add(new Span(summarizeCommunication(games)));
 		add(createCommunicationGrid(games));
 
-		add(new H4("Spielverhalten"));
+		add(new H4(t("deep.behaviour")));
 		add(new Span(summarizeBehaviour(games)));
 		add(createBehaviourGrid(games));
 	}
@@ -152,9 +153,9 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 						.anyMatch(question -> deep.answer(question.id()).filter(deep::isCurrent).isEmpty());
 		Span state = new Span();
 		state.getStyle().set("color", "var(--lumo-secondary-text-color)");
-		Button start = new Button(pending ? "Aletheia jetzt antworten lassen" : "Alle Antworten erneuern");
+		Button start = new Button(pending ? t("deep.askNow") : t("deep.renewAll"));
 		start.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-		start.setTooltipText("Holt neue Spiele und lässt Aletheia nur dieses Dossier bearbeiten, dauert ein paar Minuten");
+		start.setTooltipText(t("deep.askHint"));
 		Runnable showState = () -> {
 			Optional<Request> request = requestService.find(username);
 			start.setEnabled(request.filter(Request::isOpen).isEmpty());
@@ -168,7 +169,7 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 				waitForRequest(showState);
 			}
 			catch (IOException exc) {
-				Notification.show("Auftrag nicht gespeichert: " + exc.getMessage(), 8000, Notification.Position.MIDDLE);
+				Notification.show(t("common.requestNotSaved", exc.getMessage()), 8000, Notification.Position.MIDDLE);
 			}
 		});
 		HorizontalLayout row = new HorizontalLayout(start, state);
@@ -226,11 +227,11 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 
 	static String describe(Request request) {
 		return switch (request.state()) {
-		case "waiting" -> String.format("Auftrag von %s wartet, er startet innerhalb einer Minute, sobald kein anderer läuft.",
+		case "waiting" -> t("deep.request.waiting",
 				time(request.requested()));
-		case "running" -> String.format("Aletheia arbeitet seit %s daran …", time(request.started()));
-		case "done" -> String.format("Letzter Lauf am %s: %s", time(request.finished()), request.message());
-		default -> String.format("Lauf am %s fehlgeschlagen: %s", time(request.finished()), request.message());
+		case "running" -> t("deep.request.running", time(request.started()));
+		case "done" -> t("deep.request.done", time(request.finished()), data(request.message()));
+		default -> t("deep.request.failed", time(request.finished()), data(request.message()));
 		};
 	}
 
@@ -248,9 +249,9 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 
 	/** Aletheia's answers to the active questions, for admins with a link to the questions page */
 	private VerticalLayout createAnswers(PlayerDeepAnalysis deep) {
-		HorizontalLayout header = new HorizontalLayout(new H4("Antworten auf die Fragen"));
+		HorizontalLayout header = new HorizontalLayout(new H4(t("deep.answers")));
 		if (admin) {
-			header.add(new RouterLink("Fragen ansehen und ergänzen", DeepQuestionsView.class));
+			header.add(new RouterLink(t("deep.editQuestions"), DeepQuestionsView.class));
 		}
 		header.setAlignItems(FlexComponent.Alignment.BASELINE);
 		VerticalLayout layout = new VerticalLayout(header);
@@ -260,20 +261,20 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 			if (question.isAuto() || !question.active()) {
 				continue;
 			}
-			Span title = new Span(question.text());
+			Span title = new Span(data(question.text()));
 			title.getStyle().set("font-weight", "600").set("margin-top", "var(--lumo-space-s)");
 			layout.add(title);
 			layout.add(deep.answer(question.id()).<com.vaadin.flow.component.Component>map(answer -> {
 				Paragraph text = new Paragraph(answer.text());
 				text.getStyle().set("margin", "0");
 				if (!deep.isCurrent(answer)) {
-					Span outdated = new Span(String.format("Veraltet (vom %s, seitdem neue Spiele): ", answer.answered()));
+					Span outdated = new Span(t("deep.outdatedAnswer", answer.answered()));
 					outdated.getStyle().set("color", "var(--lumo-warning-text-color, var(--lumo-error-text-color))");
 					text.addComponentAsFirst(outdated);
 				}
 				return text;
 			}).orElseGet(() -> {
-				Span open = new Span("Noch offen, Aletheia beantwortet sie bei einem ihrer nächsten Läufe.");
+				Span open = new Span(t("deep.unanswered"));
 				open.getStyle().set("color", "var(--lumo-secondary-text-color)");
 				return open;
 			}));
@@ -289,15 +290,13 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 		int initiated = games.stream().mapToInt(game -> game.communication().initiated()).sum();
 		int written = games.stream().mapToInt(game -> game.communication().contactsWritten()).sum();
 		int silent = (int) games.stream().filter(game -> game.communication().sent() == 0).count();
-		return String.format("Im Schnitt %.0f eigene und %.0f erhaltene Nachrichten pro Spiel, %.0f Wörter pro Nachricht. "
-				+ "Schreibt %.1f von durchschnittlich %.0f Mitspielern persönlich an, bei %d von %d angeschriebenen hat er "
-				+ "zuerst geschrieben. Antwortet %.0f %% derer, die ihm schreiben. Erste eigene Nachricht im Schnitt in Zug %.0f.%s",
+		return t("deep.communicationSummary",
 				average(games, game -> game.communication().sent()), average(games, game -> game.communication().received()),
 				average(games, game -> game.communication().wordsPerMessage()),
 				average(games, game -> game.communication().contactsWritten()), average(games, game -> game.communication().otherPlayers()),
 				initiated, written, 100 * average(games, game -> game.communication().answeredShare()),
-				average(games, game -> game.communication().firstOwnMessageTurn()),
-				silent > 0 ? String.format(" In %d Spiel(en) hat er gar nicht geschrieben.", silent) : "");
+				average(games, game -> game.communication().firstOwnMessageTurn()))
+				+ (silent > 0 ? t("deep.silentGames", silent) : "");
 	}
 
 	private static String summarizeBehaviour(List<DeepGame> games) {
@@ -305,9 +304,7 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 				.collect(Collectors.groupingBy(hull -> hull.hull(), Collectors.summingInt(hull -> hull.count())))
 				.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(4)
 				.map(entry -> String.format("%s (%d)", entry.getKey(), entry.getValue())).collect(Collectors.joining(", "));
-		return String.format("Erstes Kriegsschiff im Schnitt in Zug %.0f, %.0f Kriegsschiffe und %.0f Frachter gebaut, "
-				+ "%.0f Schiffe übernommen pro Spiel. In Zug 30 im Schnitt %.0f Planeten und %.1f Starbases, Steuer in Zug 20 %.0f %%. "
-				+ "Meistgebaute Rümpfe: %s.",
+		return t("deep.behaviourSummary",
 				average(games, game -> game.behaviour().firstWarshipTurn()), average(games, game -> game.behaviour().warshipsBuilt()),
 				average(games, game -> game.behaviour().freightersBuilt()), average(games, game -> game.behaviour().captured()),
 				average(games, game -> game.behaviour().planetsAt30()), average(games, game -> game.behaviour().starbasesAt30()),
@@ -326,36 +323,36 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 	}
 
 	private void addGameColumns(Grid<DeepGame> grid) {
-		Grid.Column<DeepGame> label = grid.addColumn(DeepGame::getLabel).setHeader("Spiel").setAutoWidth(true);
+		Grid.Column<DeepGame> label = grid.addColumn(DeepGame::getLabel).setHeader(t("common.game")).setAutoWidth(true);
 		// in a narrow window the frozen column would leave no room for the others
 		NarrowScreen.observe(grid, narrow -> label.setFrozen(!narrow));
-		grid.addColumn(DeepGame::race).setHeader("Rasse").setAutoWidth(true);
-		grid.addColumn(DeepGame::outcome).setHeader("Ergebnis").setAutoWidth(true);
+		grid.addColumn(DeepGame::race).setHeader(t("common.race")).setAutoWidth(true);
+		grid.addColumn(game -> data(game.outcome())).setHeader(t("common.outcome")).setAutoWidth(true);
 		if (openGame != null) {
 			grid.addItemClickListener(event -> service.find(event.getItem().gameId(), event.getItem().slot(), username)
 					.ifPresent(openGame));
-			grid.getColumns().get(0).setTooltipGenerator(game -> "Klick öffnet die Spielanalyse");
+			grid.getColumns().get(0).setTooltipGenerator(game -> t("deep.openGame"));
 		}
 	}
 
 	private Grid<DeepGame> createCommunicationGrid(List<DeepGame> games) {
 		Grid<DeepGame> grid = createGrid();
 		addGameColumns(grid);
-		grid.addColumn(game -> game.communication().sent()).setHeader("Gesendet").setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
-		grid.addColumn(game -> game.communication().received()).setHeader("Erhalten").setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
+		grid.addColumn(game -> game.communication().sent()).setHeader(t("deep.sent")).setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
+		grid.addColumn(game -> game.communication().received()).setHeader(t("deep.received")).setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
 		grid.addColumn(game -> String.format("%d / %d", game.communication().contactsWritten(), game.communication().otherPlayers()))
-				.setHeader("Angeschrieben").setTooltipGenerator(game -> "persönlich angeschriebene Mitspieler / alle Mitspieler")
+				.setHeader(t("deep.contacted")).setTooltipGenerator(game -> t("deep.contactedHint"))
 				.setAutoWidth(true);
 		grid.addColumn(game -> String.format("%d / %d", game.communication().initiated(), game.communication().contactsWritten()))
-				.setHeader("Zuerst geschrieben").setAutoWidth(true);
+				.setHeader(t("deep.initiated")).setAutoWidth(true);
 		grid.addColumn(game -> game.communication().answeredShare() == null ? "–"
-				: String.format("%.0f %%", 100 * game.communication().answeredShare())).setHeader("Antwortet").setAutoWidth(true);
-		grid.addColumn(game -> String.format("%.0f", game.communication().wordsPerMessage())).setHeader("Wörter/Nachricht").setAutoWidth(true);
-		grid.addColumn(game -> game.communication().broadcasts()).setHeader("Rundschreiben").setAutoWidth(true);
-		grid.addColumn(game -> orDash(game.communication().firstOwnMessageTurn())).setHeader("Erste Nachricht (Zug)").setAutoWidth(true);
+				: String.format("%.0f %%", 100 * game.communication().answeredShare())).setHeader(t("deep.answered")).setAutoWidth(true);
+		grid.addColumn(game -> String.format("%.0f", game.communication().wordsPerMessage())).setHeader(t("deep.words")).setAutoWidth(true);
+		grid.addColumn(game -> game.communication().broadcasts()).setHeader(t("deep.broadcasts")).setAutoWidth(true);
+		grid.addColumn(game -> orDash(game.communication().firstOwnMessageTurn())).setHeader(t("deep.firstMessage")).setAutoWidth(true);
 		grid.addColumn(game -> game.communication().topRecipients().stream()
 				.map(recipient -> String.format("%s (%d)", recipient.username(), recipient.messages()))
-				.collect(Collectors.joining(", "))).setHeader("Hauptpartner").setAutoWidth(true);
+				.collect(Collectors.joining(", "))).setHeader(t("deep.mainPartners")).setAutoWidth(true);
 		grid.setItems(games);
 		return grid;
 	}
@@ -364,25 +361,25 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 		Grid<DeepGame> grid = createGrid();
 		addGameColumns(grid);
 		grid.addColumn(game -> game.behaviour().firstWarshipTurn() == null ? "–"
-				: String.format("Zug %d: %s", game.behaviour().firstWarshipTurn(), game.behaviour().firstWarship()))
-				.setHeader("Erstes Kriegsschiff").setAutoWidth(true);
-		grid.addColumn(game -> game.behaviour().freightersBeforeFirstWarship()).setHeader("Frachter davor").setAutoWidth(true);
+				: t("deep.warshipInTurn", game.behaviour().firstWarshipTurn(), game.behaviour().firstWarship()))
+				.setHeader(t("deep.firstWarship")).setAutoWidth(true);
+		grid.addColumn(game -> game.behaviour().freightersBeforeFirstWarship()).setHeader(t("deep.freightersBefore")).setAutoWidth(true);
 		grid.addColumn(game -> String.format("%d / %d", game.behaviour().warshipsBuilt(), game.behaviour().freightersBuilt()))
-				.setHeader("Gebaut (Krieg/Fracht)").setAutoWidth(true);
-		grid.addColumn(game -> game.behaviour().captured()).setHeader("Übernommen").setAutoWidth(true);
+				.setHeader(t("deep.built")).setAutoWidth(true);
+		grid.addColumn(game -> game.behaviour().captured()).setHeader(t("deep.captured")).setAutoWidth(true);
 		grid.addColumn(game -> game.behaviour().topHulls().stream()
 				.map(hull -> String.format("%s (%d)", hull.hull(), hull.count())).collect(Collectors.joining(", ")))
-				.setHeader("Meistgebaute Rümpfe").setAutoWidth(true);
+				.setHeader(t("deep.topHulls")).setAutoWidth(true);
 		grid.addColumn(game -> game.behaviour().taxAt20() == null ? "–" : String.format("%.0f %%", game.behaviour().taxAt20()))
-				.setHeader("Steuer Zug 20").setAutoWidth(true);
+				.setHeader(t("deep.tax")).setAutoWidth(true);
 		grid.addColumn(game -> String.format("%s / %s / %s", orDash(game.behaviour().planetsAt30()),
 				orDash(game.behaviour().starbasesAt30()), orDash(game.behaviour().factoriesAt30())))
-				.setHeader("Zug 30: Planeten / Basen / Fabriken").setAutoWidth(true);
+				.setHeader(t("deep.turn30")).setAutoWidth(true);
 		grid.addColumn(game -> {
 			Behaviour behaviour = game.behaviour();
 			return String.format("%s / %s / %s / %s", orDash(behaviour.hullTech10Turn()), orDash(behaviour.engineTech10Turn()),
 					orDash(behaviour.beamTech10Turn()), orDash(behaviour.torpedoTech10Turn()));
-		}).setHeader("Tech 10 in Zug (Rumpf/Antrieb/Strahl/Torpedo)").setAutoWidth(true);
+		}).setHeader(t("deep.tech10")).setAutoWidth(true);
 		grid.setItems(games);
 		return grid;
 	}

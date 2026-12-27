@@ -1,5 +1,7 @@
 package de.witchcafe.base.ui;
 
+import static de.witchcafe.i18n.Texts.t;
+
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.notification.NotificationVariant;
@@ -21,7 +23,7 @@ class MainErrorHandler {
                     log.error("An unexpected error occurred", errorEvent.getThrowable());
                     errorEvent.getComponent().flatMap(Component::getUI).ifPresent(ui -> {
                         var notification = new Notification(
-                                "An unexpected error has occurred. Please try again later.");
+                                t("common.unexpectedError"));
                         notification.addThemeVariants(NotificationVariant.LUMO_ERROR);
                         notification.setPosition(Notification.Position.TOP_CENTER);
                         notification.setDuration(3000);

@@ -1,5 +1,9 @@
 package de.witchcafe.planets.ui;
 
+import static de.witchcafe.i18n.Texts.t;
+
+import de.witchcafe.i18n.Texts;
+import de.witchcafe.i18n.TranslatedTitle;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.util.Date;
@@ -28,7 +32,6 @@ import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.select.Select;
 import com.vaadin.flow.router.Menu;
-import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouteAlias;
@@ -43,10 +46,9 @@ import de.witchcafe.planets.OfficerSnapshotRepository;
 @Route("")
 // the former address, e.g. used in the reports of the Aletheia agent
 @RouteAlias("topofficers")
-@PageTitle("Top Officers")
 @PermitAll
 @Menu(order = -1, icon = "vaadin:trophy", title = "Top Officers")
-public class TopOfficerChartView extends VerticalLayout {
+public class TopOfficerChartView extends VerticalLayout implements TranslatedTitle {
 
 	/** "Name (ID)" for a race name */
 	static String raceLabel(String race) {
@@ -60,12 +62,8 @@ public class TopOfficerChartView extends VerticalLayout {
 			"Robotic Imperium", "Rebel Confederation", "Missing Colonies of Man", "Horwasp Plague"
 	};
 
-	private static final LinkedHashMap<String, String> METRICS = new LinkedHashMap<String, String>() {{
-		put("rating", "Rating");
-		put("rank", "Platz");
-		put("experience", "Erfahrung");
-		put("tonssunk", "Versenkte Tonnage");
-	}};
+	/** each with a text "topOfficers.metric.*" */
+	private static final List<String> METRICS = List.of("rating", "rank", "experience", "tonssunk");
 
 	private final OfficerSnapshotRepository snapshotRepository;
 	private final OfficerRepository officerRepository;
@@ -82,15 +80,15 @@ public class TopOfficerChartView extends VerticalLayout {
 		this.analysisTabs = analysisTabs;
 		createOfficerGrid();
 
-		raceSelect.setLabel("Rasse");
+		raceSelect.setLabel(t("common.race"));
 		raceSelect.setItems(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12);
 		raceSelect.setItemLabelGenerator(raceId -> RACES[raceId]);
 		raceSelect.setValue(1);
 		raceSelect.addValueChangeListener(event -> refresh());
 
-		metricSelect.setLabel("Wert");
-		metricSelect.setItems(METRICS.keySet());
-		metricSelect.setItemLabelGenerator(METRICS::get);
+		metricSelect.setLabel(t("common.value"));
+		metricSelect.setItems(METRICS);
+		metricSelect.setItemLabelGenerator(TopOfficerChartView::metricLabel);
 		metricSelect.setValue("rating");
 		metricSelect.addValueChangeListener(event -> refresh());
 
@@ -101,25 +99,25 @@ public class TopOfficerChartView extends VerticalLayout {
 	}
 
 	private void createOfficerGrid() {
-		officerGrid.addColumn(Officer::getRank).setHeader("Platz").setAutoWidth(true).setFlexGrow(0);
-		officerGrid.addColumn(Officer::getUsername).setHeader("Spieler").setAutoWidth(true);
-		Grid.Column<Officer> level = officerGrid.addColumn(Officer::getLevelname).setHeader("Rang").setAutoWidth(true);
-		officerGrid.addColumn(Officer::getRating).setHeader("Rating").setAutoWidth(true);
-		Grid.Column<Officer> experience = officerGrid.addColumn(Officer::getExperience).setHeader("Erfahrung").setAutoWidth(true);
-		Grid.Column<Officer> tonsSunk = officerGrid.addColumn(Officer::getTonssunk).setHeader("Versenkte Tonnage").setAutoWidth(true);
+		officerGrid.addColumn(Officer::getRank).setHeader(t("topOfficers.metric.rank")).setAutoWidth(true).setFlexGrow(0);
+		officerGrid.addColumn(Officer::getUsername).setHeader(t("common.player")).setAutoWidth(true);
+		Grid.Column<Officer> level = officerGrid.addColumn(Officer::getLevelname).setHeader(t("topOfficers.level")).setAutoWidth(true);
+		officerGrid.addColumn(Officer::getRating).setHeader(t("topOfficers.metric.rating")).setAutoWidth(true);
+		Grid.Column<Officer> experience = officerGrid.addColumn(Officer::getExperience).setHeader(t("topOfficers.metric.experience")).setAutoWidth(true);
+		Grid.Column<Officer> tonsSunk = officerGrid.addColumn(Officer::getTonssunk).setHeader(t("topOfficers.metric.tonssunk")).setAutoWidth(true);
 		officerGrid.addComponentColumn(officer -> {
-			Button graph = new Button("Graph", VaadinIcon.CLUSTER.create(), event -> getUI().ifPresent(ui ->
+			Button graph = new Button(t("topOfficers.graph"), VaadinIcon.CLUSTER.create(), event -> getUI().ifPresent(ui ->
 					ui.navigate("graph", QueryParameters.simple(Map.of("player", officer.getAccountid())))));
-			Button games = new Button("Spiele", VaadinIcon.LIST.create(), event -> getUI().ifPresent(ui ->
+			Button games = new Button(t("common.games"), VaadinIcon.LIST.create(), event -> getUI().ifPresent(ui ->
 					ui.navigate("Games", QueryParameters.simple(Map.of(
 							"player", officer.getAccountid(), "name", officer.getUsername())))));
 			graph.addThemeVariants(ButtonVariant.LUMO_SMALL);
 			games.addThemeVariants(ButtonVariant.LUMO_SMALL);
 			return new HorizontalLayout(graph, games);
-		}).setHeader("Anzeigen").setAutoWidth(true);
+		}).setHeader(t("topOfficers.show")).setAutoWidth(true);
 		// stays visible when an open analysis tab makes the grid narrow
 		officerGrid.addComponentColumn(officer -> analysisTabs.createPlayerButton(officer.getUsername()))
-				.setHeader("Spieleranalyse").setAutoWidth(true).setFlexGrow(0).setFrozenToEnd(true);
+				.setHeader(t("common.playerAnalysis")).setAutoWidth(true).setFlexGrow(0).setFrozenToEnd(true);
 		officerGrid.setAllRowsVisible(true);
 		NarrowScreen.hideColumns(officerGrid, List.of(level, experience, tonsSunk));
 	}
@@ -142,11 +140,11 @@ public class TopOfficerChartView extends VerticalLayout {
 		catch (Exception exc) {
 			System.err.println(String.format("loading top officer snapshots failed: %s", exc.getMessage()));
 			officerGrid.setItems(List.of());
-			chartArea.add(new Span("Die Datenbank ist nicht erreichbar. Läuft Neo4j?"));
+			chartArea.add(new Span(t("topOfficers.noDatabase")));
 			return;
 		}
 		if (snapshots.isEmpty()) {
-			chartArea.add(new Span("Noch keine Snapshots für diese Rasse. Der Job lädt das Leaderboard täglich."));
+			chartArea.add(new Span(t("topOfficers.noSnapshots")));
 			return;
 		}
 		chartArea.add(new Html(createChartSvg(snapshots, metricSelect.getValue())));
@@ -164,9 +162,9 @@ public class TopOfficerChartView extends VerticalLayout {
 		seriesByOfficer.values().forEach(dataset::addSeries);
 
 		JFreeChart chart = ChartFactory.createTimeSeriesChart(
-				String.format("Top Officers %s: %s", RACES[raceSelect.getValue()], METRICS.get(metric)),
-				"Tag",
-				METRICS.get(metric),
+				t("topOfficers.chart", RACES[raceSelect.getValue()], metricLabel(metric)),
+				t("topOfficers.day"),
+				metricLabel(metric),
 				dataset);
 		XYPlot plot = chart.getXYPlot();
 		if ("rank".equals(metric)) {
@@ -175,13 +173,18 @@ public class TopOfficerChartView extends VerticalLayout {
 		}
 		// markers, so single days are visible before there is a line
 		((XYLineAndShapeRenderer) plot.getRenderer()).setDefaultShapesVisible(true);
-		((DateAxis) plot.getDomainAxis()).setDateFormatOverride(new SimpleDateFormat("dd.MM.yy"));
+		((DateAxis) plot.getDomainAxis()).setDateFormatOverride(new SimpleDateFormat(t("format.chartDate"), Texts.locale()));
 
 		SVGGraphics2D g2 = new SVGGraphics2D(1200, 600);
+		ChartLocale.apply(chart);
 		chart.draw(g2, new java.awt.Rectangle(1200, 600));
 		// scale with the page instead of a fixed 1200px
 		return String.format("<div class=\"chart\" style=\"width:100%%;max-width:1200px\">%s</div>",
 				g2.getSVGElement(null, false, new ViewBox(0, 0, 1200, 600), null, null));
+	}
+
+	private static String metricLabel(String metric) {
+		return t("topOfficers.metric." + metric);
 	}
 
 	private static Number value(OfficerSnapshot snapshot, String metric) {

@@ -1,5 +1,7 @@
 package de.witchcafe.planets.ui;
 
+import static de.witchcafe.i18n.Texts.t;
+
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,14 +46,14 @@ class PlayerMatrixPanel extends VerticalLayout {
 	/** loads the matrix in the background; finished runs when it is shown or has failed */
 	void load(String id, Runnable finished) {
 		UI ui = UI.getCurrent();
-		Span status = new Span("Lädt …");
+		Span status = new Span(t("common.loading"));
 		removeAll();
 		add(status);
 		PlayerDeepAnalysisPanel.poll(ui, 1);
 		new Thread(() -> {
 			try {
 				PlayerMatrix matrix = matrixService.load(id, (done, all) -> ui.access(
-						() -> status.setText(String.format("%d von %d Historien geladen", done, all))));
+						() -> status.setText(t("matrix.progress", done, all))));
 				ui.access(() -> {
 					PlayerDeepAnalysisPanel.poll(ui, -1);
 					removeAll();
@@ -62,8 +64,8 @@ class PlayerMatrixPanel extends VerticalLayout {
 			catch (Exception exc) {
 				ui.access(() -> {
 					PlayerDeepAnalysisPanel.poll(ui, -1);
-					status.setText("Laden fehlgeschlagen: " + exc.getMessage());
-					add(new Button("Noch einmal", event -> load(id, finished)));
+					status.setText(t("matrix.failed", exc.getMessage()));
+					add(new Button(t("common.retry"), event -> load(id, finished)));
 					finished.run();
 				});
 			}
@@ -73,24 +75,23 @@ class PlayerMatrixPanel extends VerticalLayout {
 	private void show(PlayerMatrix matrix) {
 		add(new H3(String.format("%s [%s]", matrix.gameName(), matrix.gameId())));
 		if (matrix.participants().size() < 2) {
-			add(new Span("Weniger als zwei Spieler mit bekanntem Namen, etwa weil das Spiel anonym ist."));
+			add(new Span(t("matrix.tooFew")));
 			return;
 		}
-		add(new Span("Zahl der früheren und anderen laufenden Spiele, in denen beide zur selben Zeit dabei waren. "
-				+ "Ob sie dort verbündet waren, sagt die Zahl nicht. Auch ausgeschiedene und abgelöste Spieler sind dabei."));
+		add(new Span(t("matrix.explanation")));
 		List<String> notes = new ArrayList<>();
 		List<String> missing = matrix.participants().stream().filter(player -> !matrix.hasHistory(player))
 				.map(Participant::username).toList();
 		if (!missing.isEmpty()) {
-			notes.add("Historie nicht ladbar (im Raster „?“): " + String.join(", ", missing));
+			notes.add(t("matrix.noHistory", String.join(", ", missing)));
 		}
 		if (matrix.skippedSlots() > 0) {
-			notes.add(String.format("%d Slots ohne bekannten Spieler fehlen (frei oder anonym)",
+			notes.add(t("matrix.skippedSlots",
 					matrix.skippedSlots()));
 		}
 		notes.forEach(note -> add(new Span(note)));
 
-		VerticalLayout details = new VerticalLayout(new H4("Zahl anklicken, um die gemeinsamen Spiele zu sehen"));
+		VerticalLayout details = new VerticalLayout(new H4(t("matrix.clickNumber")));
 		details.setPadding(false);
 		add(createTable(matrix, details), details);
 	}
@@ -161,7 +162,7 @@ class PlayerMatrixPanel extends VerticalLayout {
 	private Component countButton(Participant a, Participant b, List<SharedGame> games,
 			VerticalLayout details) {
 		int turns = games.stream().mapToInt(SharedGame::turnsTogether).sum();
-		String title = String.format("%s & %s: %d gemeinsame Spiele, %d Züge", a.username(), b.username(), games.size(), turns);
+		String title = t("matrix.cell", a.username(), b.username(), games.size(), turns);
 		NativeButton button = new NativeButton(
 				games.isEmpty() ? "·" : String.valueOf(games.size()), event -> showGames(a, b, games, turns, details));
 		button.setTitle(title);
@@ -187,24 +188,24 @@ class PlayerMatrixPanel extends VerticalLayout {
 	private void showGames(Participant a, Participant b, List<SharedGame> games, int turns, VerticalLayout details) {
 		Grid<SharedGame> grid = new Grid<>();
 		grid.addColumn(game -> game.created() == null ? "" : new SimpleDateFormat("yyyy-MM-dd").format(game.created()))
-				.setHeader("Erstellt").setSortable(true).setAutoWidth(true).setFlexGrow(0);
-		grid.addColumn(game -> String.format("%s [%s]", game.name(), game.gameId())).setHeader("Spiel").setAutoWidth(true);
-		grid.addColumn(game -> game.finished() ? "beendet" : "nicht beendet").setHeader("Status").setAutoWidth(true);
-		grid.addColumn(SharedGame::turnsTogether).setHeader("Gemeinsame Züge").setSortable(true).setAutoWidth(true);
-		grid.addColumn(game -> race(game.raceA())).setHeader("Rasse " + a.username()).setAutoWidth(true);
-		grid.addColumn(SharedGame::rankA).setHeader("Platz " + a.username()).setAutoWidth(true);
-		grid.addColumn(game -> race(game.raceB())).setHeader("Rasse " + b.username()).setAutoWidth(true);
-		grid.addColumn(SharedGame::rankB).setHeader("Platz " + b.username()).setAutoWidth(true);
+				.setHeader(t("common.created")).setSortable(true).setAutoWidth(true).setFlexGrow(0);
+		grid.addColumn(game -> String.format("%s [%s]", game.name(), game.gameId())).setHeader(t("common.game")).setAutoWidth(true);
+		grid.addColumn(game -> game.finished() ? t("matrix.finished") : t("matrix.notFinished")).setHeader(t("common.status")).setAutoWidth(true);
+		grid.addColumn(SharedGame::turnsTogether).setHeader(t("matrix.sharedTurns")).setSortable(true).setAutoWidth(true);
+		grid.addColumn(game -> race(game.raceA())).setHeader(t("matrix.raceOf", a.username())).setAutoWidth(true);
+		grid.addColumn(SharedGame::rankA).setHeader(t("matrix.rankOf", a.username())).setAutoWidth(true);
+		grid.addColumn(game -> race(game.raceB())).setHeader(t("matrix.raceOf", b.username())).setAutoWidth(true);
+		grid.addColumn(SharedGame::rankB).setHeader(t("matrix.rankOf", b.username())).setAutoWidth(true);
 		grid.addThemeVariants(GridVariant.LUMO_COMPACT, GridVariant.LUMO_ROW_STRIPES);
 		grid.setAllRowsVisible(true);
 		grid.setItems(games);
 		details.removeAll();
-		details.add(new H4(String.format("%s & %s – %d gemeinsame Spiele, %d Züge", a.username(), b.username(),
+		details.add(new H4(t("matrix.gamesTitle", a.username(), b.username(),
 				games.size(), turns)), new HorizontalLayout(graphButton(a), graphButton(b)), grid);
 	}
 
 	private static Button graphButton(Participant player) {
-		Button button = new Button("Graph " + player.username(), event -> UI.getCurrent().navigate("graph",
+		Button button = new Button(t("matrix.graphOf", player.username()), event -> UI.getCurrent().navigate("graph",
 				QueryParameters.simple(Map.of("player", player.accountid()))));
 		button.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE, ButtonVariant.LUMO_SMALL);
 		return button;
@@ -221,6 +222,6 @@ class PlayerMatrixPanel extends VerticalLayout {
 		}
 		int id = raceid.matches("\\d{1,3}") ? Integer.parseInt(raceid) : 0;
 		return id > 0 && id < TopOfficerChartView.RACES.length ? String.format("%s (%d)", TopOfficerChartView.RACES[id], id)
-				: "unbekannt (" + raceid + ")";
+				: t("matrix.unknownRace", raceid);
 	}
 }

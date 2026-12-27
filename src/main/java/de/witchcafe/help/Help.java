@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
  */
 public record Help(List<Topic> topics) {
 
+    /** the German one; those of the other languages are named like hilfe_en.md and have the same topics */
     public static final String FILE = "help/hilfe.md";
 
     private static final String PAGES = "Seiten:";
@@ -69,8 +70,9 @@ public record Help(List<Topic> topics) {
     }
 
     /** the help in the jar */
-    public static Help bundled() {
-        try (InputStream in = Help.class.getClassLoader().getResourceAsStream(FILE)) {
+    public static Help bundled(Locale locale) {
+        String file = locale.getLanguage().equals("de") ? FILE : FILE.replace(".md", "_" + locale.getLanguage() + ".md");
+        try (InputStream in = Help.class.getClassLoader().getResourceAsStream(file)) {
             if (in == null) return new Help(List.of());
             return parse(new String(in.readAllBytes(), StandardCharsets.UTF_8));
         } catch (IOException e) {

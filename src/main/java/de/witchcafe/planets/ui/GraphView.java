@@ -1,9 +1,13 @@
 package de.witchcafe.planets.ui;
 
+import static de.witchcafe.i18n.Texts.t;
+
+import de.witchcafe.i18n.Texts;
+import de.witchcafe.i18n.TranslatedTitle;
+import java.text.DateFormatSymbols;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
@@ -29,7 +33,6 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.Menu;
-import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 
 import com.vaadin.flow.spring.annotation.SpringComponent;
@@ -55,7 +58,6 @@ import de.witchcafe.planets.ui.GraphFilter.Operator;
 
 @PermitAll
 @Route("graph")
-@PageTitle("Konstellationen")
 @Menu(order = 0, icon = "vaadin:star", title = "Konstellationen")
 // a classic script, not bundled: Vite wraps the UMD build as CommonJS module, so the production
 // bundle never sets window.NeoVis ("NeoVis is not defined")
@@ -63,7 +65,7 @@ import de.witchcafe.planets.ui.GraphFilter.Operator;
 // one instance per browser tab: navigating away and back keeps the graph as it was
 @SpringComponent
 @UIScope
-public class GraphView extends VerticalLayout implements BeforeEnterObserver {
+public class GraphView extends VerticalLayout implements TranslatedTitle, BeforeEnterObserver {
 
 	/**
 	 * Start view without a filter: the top 3 officers of each race (latest leaderboard load), their
@@ -131,7 +133,7 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
         setSizeFull();
         setPadding(false);
 
-        savedSearches.setPlaceholder("Gespeicherte Suche ...");
+        savedSearches.setPlaceholder(t("graph.savedSearch"));
         savedSearches.setItemLabelGenerator(this::searchLabel);
         savedSearches.setClearButtonVisible(true);
         savedSearches.addValueChangeListener(e -> {
@@ -141,9 +143,10 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
         });
         refreshSavedSearches();
 
-        gamesSince.setLocale(Locale.GERMANY);
-        gamesSince.setPlaceholder("Spiele seit ...");
-        gamesSince.setTooltipText("Nur Spiele, die an oder nach diesem Tag erstellt wurden; leer = alle Spiele");
+        gamesSince.setLocale(Texts.locale());
+        gamesSince.setI18n(createDatePickerTexts());
+        gamesSince.setPlaceholder(t("graph.gamesSince"));
+        gamesSince.setTooltipText(t("graph.gamesSinceHint"));
         gamesSince.setClearButtonVisible(true);
         gamesSince.setValue(LocalDate.now().minusMonths(DEFAULT_MONTHS));
         filter.setGamesSince(gamesSince.getValue());
@@ -154,9 +157,9 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
         });
 
         add(new ViewToolbar(
-        		"Konstellationen",
+        		getPageTitle(),
         		ViewToolbar.group(
-        				new Button("Filter", new Icon(VaadinIcon.FILTER), e -> getFilterDialog().open()),
+        				new Button(t("graph.filter"), new Icon(VaadinIcon.FILTER), e -> getFilterDialog().open()),
         				savedSearches,
         				gamesSince)));
 
@@ -169,6 +172,18 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
         add(new Html(createContextMenuDiv()));
     }
     
+    /** without them the calendar would be English in every language */
+    private static DatePicker.DatePickerI18n createDatePickerTexts() {
+        DateFormatSymbols symbols = DateFormatSymbols.getInstance(Texts.locale());
+        return new DatePicker.DatePickerI18n()
+        		.setMonthNames(Arrays.stream(symbols.getMonths()).filter(month -> !month.isEmpty()).toList())
+        		.setWeekdays(Arrays.stream(symbols.getWeekdays()).filter(day -> !day.isEmpty()).toList())
+        		.setWeekdaysShort(Arrays.stream(symbols.getShortWeekdays()).filter(day -> !day.isEmpty()).toList())
+        		.setFirstDayOfWeek(1)
+        		.setToday(t("graph.today"))
+        		.setCancel(t("wish.cancel"));
+    }
+
     /** shows a saved search: its tree, or its hand edited query */
     private void loadSearch(SavedSearch search) {
         showStartView = false;
@@ -200,8 +215,8 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
             return search.getName();
         }
         String owner = search.getOwner();
-        return search.getName() + (owner == null || owner.equals(user.id()) ? " (öffentlich)"
-        		: " (öffentlich, von " + owner.substring(owner.indexOf(':') + 1) + ")");
+        return owner == null || owner.equals(user.id()) ? t("graph.publicSearch", search.getName())
+        		: t("graph.publicSearchOf", search.getName(), owner.substring(owner.indexOf(':') + 1));
     }
 
     /** replaces the shown graph */
@@ -221,14 +236,14 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
         try {
             GraphData data = graphDataService.load(cypher);
             if (data.truncated()) {
-                Notification.show("Zu viele Treffer: Der Graph zeigt nur einen Teil davon. Bitte den Filter enger fassen.",
+                Notification.show(t("graph.truncated"),
                         8000, Notification.Position.BOTTOM_START);
             }
             return data.json();
         }
         catch (GraphQueryException e) {
             log.warn("graph query failed: {}", e.getMessage());
-            Notification.show("Die Abfrage hat nicht geklappt" + (user.admin() ? ": " + e.getMessage() : "."),
+            Notification.show(user.admin() ? t("graph.queryFailedBecause", e.getMessage()) : t("graph.queryFailed"),
                     8000, Notification.Position.BOTTOM_START);
             return "{\"nodes\":[],\"relationships\":[]}";
         }
@@ -273,15 +288,15 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
             if (!isCustomCypher()) {
                 addCypher(filter.toCypher());
             }
-            Notification.show(result.newGames() == 1 ? "1 neues Spiel der genannten Spieler geladen."
-                    : result.newGames() + " neue Spiele der genannten Spieler geladen.");
+            Notification.show(result.newGames() == 1 ? t("graph.oneNewGame")
+                    : t("graph.newGames", result.newGames()));
         }
         if (!result.unknown().isEmpty()) {
-            Notification.show("Spieler nicht gefunden (Groß-/Kleinschreibung beachten): " + String.join(", ", result.unknown()),
+            Notification.show(t("graph.unknownPlayers", String.join(", ", result.unknown())),
                     8000, Notification.Position.BOTTOM_START);
         }
         if (!result.failed().isEmpty()) {
-            Notification.show("Spiele konnten nicht geladen werden: " + String.join(", ", result.failed()),
+            Notification.show(t("graph.gamesFailed", String.join(", ", result.failed())),
                     8000, Notification.Position.BOTTOM_START);
         }
     }
@@ -318,7 +333,7 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
     private void changeGamesSince(LocalDate since) {
         filter.setGamesSince(since);
         if (isCustomCypher()) {
-            Notification.show("Die handgeschriebene Abfrage kennt keinen Zeitraum, der Graph bleibt unverändert.");
+            Notification.show(t("graph.customUnchanged"));
             return;
         }
         if (filterDialog != null) {
@@ -354,7 +369,7 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
     @ClientCallable
     public void loadGamePlayers(String gameId) {
         if (gameId.matches("[0-9]+")) {
-            runInBackground("Spieler laden", () -> gamesService.getGameInfo(gameId),
+            runInBackground("graph.menu.players", () -> gamesService.getGameInfo(gameId),
                     loaded -> addToFilter("Game", "gameId", gameId));
         }
     }
@@ -363,7 +378,7 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
     @ClientCallable
     public void loadActiveGames(String name, String accountId) {
         if (isPlayer(name) && isAccountId(accountId)) {
-            runInBackground("Aktive Spiele laden", () -> gamesService.getActiveGamesByUsername(name),
+            runInBackground("graph.menu.active", () -> gamesService.getActiveGamesByUsername(name),
                     loaded -> addToFilter("Player", "accountid", accountId));
         }
     }
@@ -372,7 +387,7 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
     @ClientCallable
     public void loadHistory(String accountId) {
         if (isAccountId(accountId)) {
-            runInBackground("History laden", () -> {
+            runInBackground("graph.menu.history", () -> {
                 gamesService.getAccountHistory(accountId.replace(".0", ""));
                 return null;
             }, loaded -> addToFilter("Player", "accountid", accountId));
@@ -383,8 +398,8 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
     @ClientCallable
     public void downloadArchive(String gameId) {
         if (gameId.matches("[0-9]+")) {
-            runInBackground("Archiv laden", () -> gameArchiveService.downloadCompleteGame(gameId),
-                    archive -> Notification.show("Archiv von Spiel " + gameId + " geladen."));
+            runInBackground("graph.menu.archive", () -> gameArchiveService.downloadCompleteGame(gameId),
+                    archive -> Notification.show(t("graph.archiveLoaded", gameId)));
         }
     }
 
@@ -392,8 +407,8 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
     @ClientCallable
     public void downloadFinishedArchives(String name) {
         if (isPlayer(name)) {
-            runInBackground("Beendete Spiele archivieren", () -> gameArchiveService.downloadFinishedGames(name),
-                    archives -> Notification.show(archives.size() + " Archive von " + name + " geladen."));
+            runInBackground("graph.menu.archiveFinished", () -> gameArchiveService.downloadFinishedGames(name),
+                    archives -> Notification.show(t("graph.archivesLoaded", archives.size(), name)));
         }
     }
 
@@ -401,7 +416,7 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
     @ClientCallable
     public void analysePlayer(String name) {
         if (isPlayer(name)) {
-            runInBackground("Spieleranalyse", () -> analysisService.runPlayerAnalysis(name),
+            runInBackground("graph.menu.playerAnalysis", () -> analysisService.runPlayerAnalysis(name),
                     output -> openPlayerAnalysis(name));
         }
     }
@@ -416,7 +431,7 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
                 .bind(name).to("name").fetchAs(Boolean.class).one().orElse(false);
     }
 
-    /** runs the task without blocking the page, then "done" with its result in the UI */
+    /** runs the task (title is the key of its text) without blocking the page, then "done" with its result in the UI */
     private <T> void runInBackground(String title, Callable<T> task, Consumer<T> done) {
         UI ui = UI.getCurrent();
         PlayerDeepAnalysisPanel.poll(ui, 1);
@@ -440,7 +455,7 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
                     done.accept(loaded);
                 }
                 else {
-                    Notification.show(title + " hat nicht geklappt.", 8000, Notification.Position.BOTTOM_START);
+                    Notification.show(t("graph.taskFailed", t(title)), 8000, Notification.Position.BOTTOM_START);
                 }
             });
         }, "graph-menu").start();
@@ -469,9 +484,8 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
                 .one().orElse(new long[] { 0, 0 });
         long hidden = counts[0] - counts[1];
         if (hidden > 0) {
-            Notification.show(String.format(
-                    "%d Spiele geladen, %d davon wegen „Spiele seit %s“ ausgeblendet. Datum leeren, um alle zu sehen.",
-                    counts[0], hidden, gamesSince.getValue().format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))),
+            Notification.show(t("graph.hiddenGames",
+                    counts[0], hidden, gamesSince.getValue().format(Texts.date())),
                     8000, Notification.Position.BOTTOM_START);
         }
     }
@@ -510,7 +524,7 @@ public class GraphView extends VerticalLayout implements BeforeEnterObserver {
     private void openPlayerAnalysis(String username) {
         analysisService.findPlayer(username)
         		.ifPresentOrElse(analysisTabs::open,
-        				() -> Notification.show("Keine Spieleranalyse von " + username + " gefunden."));
+        				() -> Notification.show(t("tabs.noPlayerAnalysis", username)));
     }
 
     /** Called from the context menu of a game: opens its details as tab on the right. */
@@ -915,24 +929,16 @@ window.closeMenus = function() {
 	}
 
 	private String createContextMenuDiv() {
-		return """
-	<div>
-    <div id="game-context-menu">
-        <li onclick="handleMenuAction('players')">Spieler laden</li>
-        <li onclick="handleMenuAction('scores')">🌐 Scores öffnen</li>
-        <li onclick="handleMenuAction('details')">📋 Details anzeigen</li>
-        <li onclick="handleMenuAction('archive')">Archiv laden</li>
-        <li class="filter-remove" onclick="handleMenuAction('removeFilter')">Aus Filter entfernen</li>
-    </div>
-    <div id="player-context-menu">
-        <li onclick="handleMenuAction('active')">Aktive Spiele laden</li>
-        <li onclick="handleMenuAction('history')">History laden</li>
-        <li onclick="handleMenuAction('archiveFinished')">Beendete Spiele archivieren</li>
-        <li onclick="handleMenuAction('playerAnalysis')">Spieleranalyse</li>
-        <li class="filter-remove" onclick="handleMenuAction('removeFilter')">Aus Filter entfernen</li>
-    </div>		
-	</div>
-    """;
+		return "<div><div id=\"game-context-menu\">" + menuItem("players") + menuItem("scores") + menuItem("details")
+				+ menuItem("archive") + menuItem("removeFilter")
+				+ "</div><div id=\"player-context-menu\">" + menuItem("active") + menuItem("history") + menuItem("archiveFinished")
+				+ menuItem("playerAnalysis") + menuItem("removeFilter") + "</div></div>";
+	}
+
+	/** action as in handleMenuAction, its text is "graph.menu.*" */
+	private static String menuItem(String action) {
+		return String.format("<li%s onclick=\"handleMenuAction('%s')\">%s</li>",
+				"removeFilter".equals(action) ? " class=\"filter-remove\"" : "", action, t("graph.menu." + action));
 	}
 
 	private String createPlayerLabelSection() {

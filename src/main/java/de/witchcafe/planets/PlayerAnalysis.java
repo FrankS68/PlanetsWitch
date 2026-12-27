@@ -1,5 +1,7 @@
 package de.witchcafe.planets;
 
+import static de.witchcafe.i18n.Texts.data;
+
 import java.util.List;
 import java.util.Map;
 
@@ -49,7 +51,7 @@ public record PlayerAnalysis(
 			List<ScorePoint> curve) {
 
 		public String getLabel() {
-			return String.format("%s [%d] – %s, %s", gameName.strip(), gameId, race, outcome);
+			return String.format("%s [%d] – %s, %s", gameName.strip(), gameId, race, data(outcome));
 		}
 	}
 

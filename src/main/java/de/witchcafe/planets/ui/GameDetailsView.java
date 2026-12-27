@@ -1,5 +1,8 @@
 package de.witchcafe.planets.ui;
 
+import static de.witchcafe.i18n.Texts.t;
+
+import de.witchcafe.i18n.TranslatedTitle;
 import java.util.ArrayList;
 
 import com.google.gson.internal.LinkedTreeMap;
@@ -10,7 +13,6 @@ import com.vaadin.flow.component.html.Main;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
-import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import jakarta.annotation.security.PermitAll;
 import com.vaadin.flow.theme.lumo.LumoUtility;
@@ -18,11 +20,10 @@ import com.vaadin.flow.theme.lumo.LumoUtility;
 import de.witchcafe.planets.Game;
 import de.witchcafe.planets.GamesService;
 
-@PageTitle("Game Details")
 @PermitAll
 // @Menu(order = 0, icon = "vaadin:clipboard-check", title = "Raw Score List")
 @Route("details/:gameId?")
-public class GameDetailsView extends Main implements BeforeEnterObserver{
+public class GameDetailsView extends Main implements TranslatedTitle, BeforeEnterObserver{
 
     private final GamesService gamesService;
 
@@ -42,7 +43,7 @@ public class GameDetailsView extends Main implements BeforeEnterObserver{
 
         LinkedTreeMap<String, Object> gameInfoTree = gamesService.getGameInfo(id);
         if (gameInfoTree == null || gameInfoTree.get("game") == null) {
-        	add(new H1(String.format("Kein Spiel mit ID %s gefunden", id)));
+        	add(new H1(t("gameDetails.notFound", id)));
         	return;
         }
         LinkedTreeMap<String, Object> gameInfo = (LinkedTreeMap<String, Object>) gameInfoTree.get("game");

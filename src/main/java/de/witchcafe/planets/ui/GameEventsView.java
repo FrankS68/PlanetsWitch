@@ -1,5 +1,8 @@
 package de.witchcafe.planets.ui;
 
+import static de.witchcafe.i18n.Texts.t;
+
+import de.witchcafe.i18n.TranslatedTitle;
 import java.util.List;
 
 import com.vaadin.flow.component.Component;
@@ -7,7 +10,6 @@ import com.vaadin.flow.component.html.Main;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
-import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import jakarta.annotation.security.PermitAll;
 import com.vaadin.flow.theme.lumo.LumoUtility;
@@ -15,11 +17,10 @@ import com.vaadin.flow.theme.lumo.LumoUtility;
 import de.witchcafe.planets.Event;
 import de.witchcafe.planets.GamesService;
 
-@PageTitle("Game Events")
 @PermitAll
 // @Menu(order = 0, icon = "vaadin:clipboard-check", title = "Raw Score List")
 @Route("events/:gameId?")
-public class GameEventsView extends Main implements BeforeEnterObserver{
+public class GameEventsView extends Main implements TranslatedTitle, BeforeEnterObserver{
 
     private final GamesService gamesService;
 
@@ -44,7 +45,7 @@ public class GameEventsView extends Main implements BeforeEnterObserver{
 
 	/** also shown as tab of {@link GameDetailsPanel} */
 	static List<Component> createEvents(List<Event> events) {
-		return events.isEmpty() ? List.of(new Span("Keine Ereignisse vorhanden."))
+		return events.isEmpty() ? List.of(new Span(t("events.none")))
 				: List.of(new EventGrid(events));
 	}
 }

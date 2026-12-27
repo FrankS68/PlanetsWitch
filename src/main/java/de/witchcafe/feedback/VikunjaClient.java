@@ -1,5 +1,6 @@
 package de.witchcafe.feedback;
 
+import de.witchcafe.i18n.TextException;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -33,10 +34,10 @@ public class VikunjaClient {
     /** a created task: number, identifier like {@code #12} and link to the page in Vikunja */
     public record Task(long id, String identifier, String url) {}
 
-    /** an error with a message for the user, without the token */
-    public static class VikunjaException extends RuntimeException {
-        public VikunjaException(String message) {
-            super(message);
+    /** an error with a message for the user (key of the text and its arguments), without the token */
+    public static class VikunjaException extends TextException {
+        public VikunjaException(String key, Object... args) {
+            super(key, args);
         }
     }
 
@@ -57,6 +58,7 @@ public class VikunjaClient {
         this.timeout = timeout;
     }
 
+    // these three are also named in the texts vikunja.error.*
     /** right of the token for "Verbindung testen" (GET /projects/{id}) */
     static final String RIGHT_PROJECT = "Projects → read_one";
     /** right of the token for "Das ist doof" (PUT /projects/{id}/tasks) */
@@ -75,8 +77,7 @@ public class VikunjaClient {
     public String projectTitle(Target target) {
         checkToken(target);
         JsonNode project = send(target, request(target, "/projects/" + target.projectId()).GET(),
-                "Der Token ist gültig, darf das Projekt aber nicht lesen: im Vikunja-Token das Recht „"
-                        + RIGHT_PROJECT + "“ anhaken.");
+                "vikunja.error.mayNotRead");
         return project.path("title").asString("Projekt " + target.projectId());
     }
 
@@ -97,7 +98,7 @@ public class VikunjaClient {
         JsonNode task = send(target, request(target, "/projects/" + target.projectId() + "/tasks")
                 .header("Content-Type", "application/json")
                 .PUT(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))),
-                "Vikunja lehnt den Token ab: ungültig, abgelaufen oder ohne das Recht „" + RIGHT_TASK + "“.");
+                "vikunja.error.mayNotCreate");
         long id = task.path("id").asLong();
         String identifier = task.path("identifier").asString("");
         if (identifier.isBlank()) identifier = "#" + task.path("index").asLong(id);
@@ -108,7 +109,7 @@ public class VikunjaClient {
     public TaskState taskState(Target target, long taskId) {
         try {
             JsonNode task = send(target, request(target, "/tasks/" + taskId).GET(),
-                    "Für den Status braucht der Vikunja-Token das Recht „" + RIGHT_STATUS + "“.");
+                    "vikunja.error.mayNotReadTask");
             return task.path("done").asBoolean(false) ? TaskState.DONE : TaskState.OPEN;
         } catch (NotFound e) {
             return TaskState.GONE;
@@ -117,14 +118,14 @@ public class VikunjaClient {
 
     /** 404: no such project or task, or for the token test a Vikunja that is too old */
     static class NotFound extends VikunjaException {
-        NotFound(String message) {
-            super(message);
+        NotFound(String key, Object... args) {
+            super(key, args);
         }
     }
 
     private HttpRequest.Builder request(Target target, String path) {
         if (target.token() == null || target.token().isBlank()) {
-            throw new VikunjaException("Kein API-Token eingetragen.");
+            throw new VikunjaException("vikunja.error.noToken");
         }
         return HttpRequest.newBuilder(uri(target.baseUrl(), path))
                 .timeout(timeout)
@@ -133,7 +134,7 @@ public class VikunjaClient {
     }
 
     /**
-     * @param unauthorized message for a 401 if the token has been checked already; {@code null}: the
+     * @param unauthorized key of the message for a 401 if the token has been checked already; {@code null}: the
      *                     token itself is invalid
      */
     private JsonNode send(Target target, HttpRequest.Builder request, @Nullable String unauthorized) {
@@ -141,38 +142,33 @@ public class VikunjaClient {
         try {
             response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
         } catch (IOException e) {
-            throw new VikunjaException(host(target.baseUrl()) + " nicht erreichbar: "
-                    + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+            throw new VikunjaException("vikunja.error.unreachable", host(target.baseUrl()),
+                    e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new VikunjaException("Abgebrochen");
+            throw new VikunjaException("vikunja.error.interrupted");
         }
         int status = response.statusCode();
         JsonNode json = parse(response.body());
         if (status >= 200 && status < 300) {
-            if (json == null) throw new VikunjaException("Vikunja hat keine gültige Antwort geschickt (HTTP " + status + ").");
+            if (json == null) throw new VikunjaException("vikunja.error.noAnswer", status);
             return json;
         }
         String message = json == null ? "" : json.path("message").asString("");
         if (status == 404) {
-            throw new NotFound("Projekt " + target.projectId() + " gibt es nicht, oder die Adresse stimmt nicht.");
+            throw new NotFound("vikunja.error.notFound", target.projectId());
         }
-        throw new VikunjaException(switch (status) {
-            case 401 -> unauthorized != null ? unauthorized : invalidToken(target.token());
-            case 403 -> "Der Token darf in Projekt " + target.projectId() + " nichts anlegen"
-                    + " (Rechte „" + RIGHT_PROJECT + "“ und „" + RIGHT_TASK + "“ nötig, und Zugriff aufs Projekt).";
-            default -> "Vikunja antwortet mit HTTP " + status + (message.isBlank() ? "" : ": " + message);
-        });
+        throw switch (status) {
+            case 401 -> new VikunjaException(unauthorized != null ? unauthorized : invalidToken(target.token()));
+            case 403 -> new VikunjaException("vikunja.error.forbidden", target.projectId());
+            default -> message.isBlank() ? new VikunjaException("vikunja.error.http", status)
+                    : new VikunjaException("vikunja.error.httpMessage", status, message);
+        };
     }
 
-    /** Vikunja tokens start with {@code tk_}; otherwise the browser often filled in a password */
+    /** key of the message; Vikunja tokens start with {@code tk_}, otherwise the browser often filled in a password */
     static String invalidToken(@Nullable String token) {
-        String text = "Vikunja lehnt den Token ab (ungültig oder abgelaufen).";
-        if (token != null && !token.strip().startsWith("tk_")) {
-            text += " Vikunja-Tokens beginnen mit „tk_“ – hat der Browser vielleicht ein gespeichertes Passwort"
-                    + " eingesetzt?";
-        }
-        return text;
+        return token != null && !token.strip().startsWith("tk_") ? "vikunja.error.passwordToken" : "vikunja.error.invalidToken";
     }
 
     private static @Nullable JsonNode parse(@Nullable String body) {
@@ -201,7 +197,7 @@ public class VikunjaClient {
             }
             return uri;
         } catch (IllegalArgumentException e) {
-            throw new VikunjaException("Ungültige Adresse: „" + baseUrl + "“ (z. B. https://vikunja.fritz.box)");
+            throw new VikunjaException("vikunja.error.address", baseUrl);
         }
     }
 

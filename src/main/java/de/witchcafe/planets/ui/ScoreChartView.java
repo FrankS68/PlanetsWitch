@@ -1,5 +1,8 @@
 package de.witchcafe.planets.ui;
 
+import static de.witchcafe.i18n.Texts.t;
+
+import de.witchcafe.i18n.TranslatedTitle;
 import java.util.List;
 import java.util.Map;
 
@@ -10,7 +13,6 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
-import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import jakarta.annotation.security.PermitAll;
 
@@ -19,13 +21,12 @@ import de.witchcafe.planets.GamesService;
 import de.witchcafe.planets.SlotSeries;
 
 /** one kind of score of all slots by turn, with the changes of players */
-@PageTitle("Score List")
 @PermitAll
 @Route("shipscores/:gameId/:gameType")
-public class ScoreChartView extends VerticalLayout implements BeforeEnterObserver {
+public class ScoreChartView extends VerticalLayout implements TranslatedTitle, BeforeEnterObserver {
 
 	private static final Map<String, String> TITLES = Map.of(
-			"planets", "Planeten", "freighters", "Frachter", "starbases", "Starbases", "capitalships", "Kriegsschiffe");
+			"planets", "common.planets", "freighters", "common.freighters", "starbases", "common.starbases", "capitalships", "common.warships");
 
 	private final GamesService gamesService;
 
@@ -47,8 +48,8 @@ public class ScoreChartView extends VerticalLayout implements BeforeEnterObserve
 
 	/** chart and legend, also shown as tab of {@link GameDetailsPanel} */
 	static List<Component> createChart(List<SlotSeries> series, String type) {
-		String title = TITLES.getOrDefault(type, type);
-		return List.of(new Html(SlotChart.createSvg(title + " je Zug", title, series.stream().map(SlotChart.Line::of).toList(), false)),
-				new Span(SlotChart.LEGEND));
+		String title = t(TITLES.getOrDefault(type, type));
+		return List.of(new Html(SlotChart.createSvg(t("chart.perTurn", title), title, series.stream().map(SlotChart.Line::of).toList(), false)),
+				new Span(SlotChart.legend()));
 	}
 }
