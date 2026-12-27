@@ -21,3 +21,8 @@ docker compose up -d --build
 - Bestehende Datenbank übernehmen: lokal `neo4j-admin database dump neo4j --to-path=.`, die Datei als `backup/neo4j.dump` ablegen, dann
   `docker compose stop app neo4j && docker compose run --rm neo4j neo4j-admin database load neo4j --from-path=/backups --overwrite-destination && docker compose up -d`.
 - Aletheia/Python-Tools gegen diese Datenbank: `NEO4J_HTTP=http://localhost:7474 python -I tools/topofficer_changes.py`.
+
+## Hilfe und Wünsche
+
+- „Wie geht das?“ unten im Menü zeigt die Themen aus `src/main/resources/help/hilfe.md`; die Zeile `Seiten:` unter einem Thema legt fest, auf welchen Seiten es zuerst kommt. Neue Seiten dort und in `HelpTests` eintragen.
+- „Das ist doof“ speichert einen Wunsch (H2, `data/auth`) und legt eine Aufgabe in Vikunja an, wenn ein Admin es unter „Wünsche (Vikunja)“ eingerichtet hat. Ohne Vikunja bleibt der Wunsch unter „Meine Wünsche“ und lässt sich dort später nachschicken.
