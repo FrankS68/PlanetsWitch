@@ -45,6 +45,6 @@ public class GameEventsView extends Main implements BeforeEnterObserver{
 	/** also shown as tab of {@link GameDetailsPanel} */
 	static List<Component> createEvents(List<Event> events) {
 		return events.isEmpty() ? List.of(new Span("Keine Ereignisse vorhanden."))
-				: events.stream().<Component>map(event -> new Span(event.toString())).toList();
+				: List.of(new EventGrid(events));
 	}
 }

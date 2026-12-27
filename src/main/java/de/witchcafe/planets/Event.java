@@ -1,8 +1,11 @@
 package de.witchcafe.planets;
 
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.Date;
+import java.util.Locale;
 
 import org.springframework.data.annotation.Transient;
 
@@ -10,7 +13,8 @@ import com.google.gson.internal.LinkedTreeMap;
 
 public class Event {
 
-	private static SimpleDateFormat sdf = new SimpleDateFormat("MM/dd/yyyy h:mm:ss aaa");
+	/** thread-safe, events are loaded in the background */
+	private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("M/d/yyyy h:mm:ss a", Locale.ENGLISH);
 	private Date dateadded;
 	@Transient
 	private String targetid;
@@ -24,8 +28,9 @@ public class Event {
 		Event event = new Event();
 		event.accountid = eventData.get("accountid").toString();
 		try {
-			event.dateadded = sdf.parse( eventData.get("dateadded").toString());
-		} catch (ParseException e) {
+			event.dateadded = Date.from(LocalDateTime.parse(eventData.get("dateadded").toString(), DATE)
+					.atZone(ZoneId.systemDefault()).toInstant());
+		} catch (DateTimeParseException e) {
 			e.printStackTrace();
 		}
 		event.id = eventData.get("id").toString();
@@ -38,8 +43,31 @@ public class Event {
 		return event;
 	}
 	
+	/** null if planets.nu sent no readable date */
+	public Date getDateadded() {
+		return dateadded;
+	}
+
+	public int getTurn() {
+		return (int) Double.parseDouble(turn);
+	}
+
+	/** the slot the event is about, 0 if it is about the whole game */
+	public int getSlot() {
+		return (int) Double.parseDouble(playerid);
+	}
+
+	public int getEventtype() {
+		return (int) Double.parseDouble(eventtype);
+	}
+
+	public String getDescription() {
+		return description;
+	}
+
+	@Override
 	public String toString() {
-		return String.format("%s", playerid);
+		return String.format("%s: %s", turn, description);
 	}
 
 }
