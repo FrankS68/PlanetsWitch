@@ -99,6 +99,7 @@ def short(text):
 def build_context(username, max_messages=MAX_MESSAGES, everything=False):
     """what is needed to answer; everything: all active questions and the notes, also current ones"""
     dossier = load(dossier_path(username))
+    state_of_notes = "renew" if everything else notes_state(dossier)
     todo_questions = [(q, "renew") for q in questions()] if everything else pending(dossier, questions())
     player_file = dossier_path(username).with_name(dossier_path(username).name.replace("-deep.json", ".json"))
     account_id = load(player_file)["accountId"]
@@ -124,7 +125,9 @@ def build_context(username, max_messages=MAX_MESSAGES, everything=False):
     chosen.sort(key=lambda m: (m["game"], m["turn"]))
     return {
         "username": dossier["username"], "dataSince": dossier.get("dataSince"),
-        "notes": {"state": "renew" if everything else notes_state(dossier), "current": dossier.get("notes", [])},
+        # notes to be rewritten stay out, otherwise their wording and mistakes are taken over
+        "notes": {"state": state_of_notes,
+                  "current": dossier.get("notes", []) if state_of_notes == "current" else []},
         "questions": [{"id": q["id"], "text": q["text"], "state": state} for q, state in todo_questions],
         "games": [{key: game[key] for key in ("gameId", "gameName", "race", "outcome", "players",
                                               "communication", "behaviour")} for game in dossier["games"]],
