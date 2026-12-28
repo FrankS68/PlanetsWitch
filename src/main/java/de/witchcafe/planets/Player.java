@@ -48,6 +48,8 @@ public class Player {
 		} else {
 			// race is part of the hash code, so take it out before changing it
 			gamesPlayed.remove(playedIn);
+			// saving the player saves its games as well: an older copy would undo the new status
+			playedIn.setGame(game);
 		}
 		playedIn.setRace(normalizeRace(race));
 		playedIn.setStarts(starts);
@@ -58,6 +60,12 @@ public class Player {
 
 	boolean isLinkedTo(Game game) {
 		return findLink(game) != null;
+	}
+
+	/** the status of the game as this player's link knows it, null without link */
+	String linkedStatus(Game game) {
+		PlayedIn link = findLink(game);
+		return link == null ? null : link.getGame().getStatusname();
 	}
 
 	private PlayedIn findLink(Game game) {

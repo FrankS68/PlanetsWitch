@@ -82,6 +82,8 @@ Ylhäällä hakujen luettelossa on myös **Parhaat upseerit**: kunkin rodun kolm
 useampi heistä on kohdannut. Sivu alkaa siitä, jos et ole kirjautunut planets.nu-tilillä.
 
 - **Keltaiset** pelit ovat päättyneet, **vihreät** eivät. Parhaat upseerit ovat violetteja kolmioita.
+- **Viiva** pelaajasta päättyneeseen peliin näyttää, miten peli päättyi hänen osaltaan: **kulta** voitti,
+  **sininen** selvisi loppuun, **punainen** hävisi tai lähti aiemmin, **harmaa** ei tiedossa.
 - **Liikuttaminen:** vedä hiiren painike painettuna, zoomaa hiiren rullalla.
 - **Pelit alkaen:** näyttää vain tästä päivästä alkaen luodut pelit (näkymässä **Omat pelit**
   kaksitoista kuukautta, näkymässä **Parhaat upseerit** kuusi). Tyhjennä kenttä nähdäksesi kaikki.

@@ -111,9 +111,7 @@ public class GamesService {
 		if (storedGame == null) {
 			System.out.println(String.format("looking up gameid [%s]. returned game list is null.",game.getGameId()));
 			gamesRepository.save(game);					
-		} else if (storedGame.getDatecreated() == null && game.getDatecreated() != null) {
-			// games stored from the account history before its date format was understood
-			storedGame.setDatecreated(game.getDatecreated());
+		} else if (storedGame.updateFrom(game)) {
 			gamesRepository.save(storedGame);
 		}
 		return gamesRepository.findByGameId(game.getGameId());

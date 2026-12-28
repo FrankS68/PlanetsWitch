@@ -4,6 +4,7 @@ import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -29,6 +30,8 @@ public class Game {
 	Date lasthostdate;
 	ArrayList<Score> scores;
 	ArrayList<Event> events;
+	/** names of all winners, null until asked for, see GameWinnersService */
+	private List<String> winners;
 	private boolean scoresLoaded;
 	private boolean detailsLoaded;
 	private boolean archiveLoaded;
@@ -59,6 +62,30 @@ public class Game {
 			System.err.println(String.format("Error parsing %s for game %s","lasthostdate",game.gameId));
 		}
 		return game;
+	}
+
+	/**
+	 * Takes over what changes while a game runs: status and turn. The date is only filled in, it was missing in
+	 * games stored from the account history before its date format was understood.
+	 *
+	 * @return whether anything changed
+	 */
+	boolean updateFrom(Game loaded) {
+		boolean changed = false;
+		if (loaded.statusname != null && !loaded.statusname.equals(statusname)) {
+			status = loaded.status;
+			statusname = loaded.statusname;
+			changed = true;
+		}
+		if (loaded.turn != null && !loaded.turn.equals(turn)) {
+			turn = loaded.turn;
+			changed = true;
+		}
+		if (datecreated == null && loaded.datecreated != null) {
+			datecreated = loaded.datecreated;
+			changed = true;
+		}
+		return changed;
 	}
 
 	/** games/list sends "MM/dd/yyyy HH:mm:ss", account/history sends "yyyy-MM-ddTHH:mm:ss" */
@@ -169,6 +196,14 @@ public class Game {
 
 	public void setStatusname(String statusname) {
 		this.statusname = statusname;
+	}
+
+	public List<String> getWinners() {
+		return winners;
+	}
+
+	public void setWinners(List<String> winners) {
+		this.winners = winners;
 	}
 
 	public boolean getScoresLoaded() {

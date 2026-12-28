@@ -1,6 +1,7 @@
 package de.witchcafe.planets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.contains;
@@ -22,6 +23,8 @@ import com.google.gson.internal.LinkedTreeMap;
 
 class RecentGamesServiceTests {
 
+	private static final String GAME = """
+			{"id": 668737, "name": "%s", "turn": %d, "status": %d, "statusname": "%s", "datecreated": "2026-01-28T10:59:38"}""";
 	private static final LocalDate SINCE = LocalDate.of(2026, 6, 24);
 
 	private final GamesService gamesService = mock(GamesService.class);
@@ -44,6 +47,49 @@ class RecentGamesServiceTests {
 
 		assertEquals(2, service.load(List.of("lomize"), List.of(), SINCE).newGames());
 		assertEquals(List.of("2", "3"), player.getGamesPlayed().stream().map(link -> link.getGame().getGameId()).sorted().toList());
+	}
+
+	@Test
+	void testNewStatusReplacesTheOldCopyOfTheGame() {
+		Player player = player("lomize", "42");
+		when(players.findByName("lomize")).thenReturn(List.of(player));
+		service.load(List.of("lomize"), List.of(), SINCE);
+
+		answer("account/history", String.format("{\"history\": [%s, %s]}", entry(2, "2026-06-24T00:00:00")
+				.replace("\"Running\"", "\"Finished\"").replace("\"status\": 2", "\"status\": 3"), entry(3, "2026-12-13T10:00:00")));
+		// a new instance, the first one does not ask again within the hour
+		RecentGamesService.Result result = new RecentGamesService(gamesService, players).load(List.of("lomize"), List.of(), SINCE);
+
+		assertEquals(0, result.newGames());
+		assertEquals(1, result.newStatus());
+		assertEquals(List.of("Finished", "Running"), player.getGamesPlayed().stream().map(link -> link.getGame().getStatusname()).sorted().toList());
+	}
+
+	@Test
+	void testKnownOlderGameGetsItsNewStatus() {
+		Player player = player("lomize", "42");
+		Game old = Game.parse(new Gson().fromJson(GAME.formatted("Game 1", 4, 2, "Joining").replace("668737", "1"), LinkedTreeMap.class));
+		player.linkGame(old, "7");
+		when(players.findByName("lomize")).thenReturn(List.of(player));
+
+		RecentGamesService.Result result = service.load(List.of("lomize"), List.of(), SINCE);
+		assertEquals(2, result.newGames());
+		assertEquals(1, result.newStatus());
+		assertEquals(3, player.getGamesPlayed().size());
+		assertTrue(player.getGamesPlayed().stream().allMatch(link -> "Running".equals(link.getGame().getStatusname())));
+	}
+
+	@Test
+	void testUpdateFromTakesStatusAndTurnOnly() {
+		Game stored = Game.parse(new Gson().fromJson(GAME.formatted("Old", 58, 2, "Running"), LinkedTreeMap.class));
+		Game loaded = Game.parse(new Gson().fromJson(GAME.formatted("New", 78, 3, "Finished"), LinkedTreeMap.class));
+
+		assertTrue(stored.updateFrom(loaded));
+		assertEquals("Finished", stored.getStatusname());
+		assertEquals("3.0", stored.status);
+		assertEquals("78.0", stored.getTurn());
+		assertEquals("Old", stored.getName());
+		assertFalse(stored.updateFrom(loaded));
 	}
 
 	@Test
