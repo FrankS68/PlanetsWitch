@@ -4,11 +4,15 @@ import static de.witchcafe.i18n.Texts.t;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.UIDetachedException;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.grid.Grid;
@@ -29,7 +33,7 @@ import de.witchcafe.planets.PlayerMatrixService;
 
 /**
  * The player matrix of one game: which of its players have played together before; selecting a cell
- * lists the shared games. Used by {@link PlayerMatrixView} and as tab of {@link GameDetailsPanel}.
+ * lists the shared games, a click on one of them opens its details. Used by {@link PlayerMatrixView} and as tab of {@link GameDetailsPanel}.
  */
 class PlayerMatrixPanel extends VerticalLayout {
 
@@ -37,9 +41,12 @@ class PlayerMatrixPanel extends VerticalLayout {
 	private static final int[][] SHADES = { { 0, 0 }, { 1, 15 }, { 2, 30 }, { 4, 45 }, { Integer.MAX_VALUE, 65 } };
 
 	private final PlayerMatrixService matrixService;
+	/** gets id and name of the game */
+	private final BiConsumer<String, String> openGame;
 
-	PlayerMatrixPanel(PlayerMatrixService matrixService) {
+	PlayerMatrixPanel(PlayerMatrixService matrixService, BiConsumer<String, String> openGame) {
 		this.matrixService = matrixService;
+		this.openGame = openGame;
 		setPadding(false);
 	}
 
@@ -187,10 +194,13 @@ class PlayerMatrixPanel extends VerticalLayout {
 
 	private void showGames(Participant a, Participant b, List<SharedGame> games, int turns, VerticalLayout details) {
 		Grid<SharedGame> grid = new Grid<>();
+		Map<String, String> winners = new HashMap<>();
 		grid.addColumn(game -> game.created() == null ? "" : new SimpleDateFormat("yyyy-MM-dd").format(game.created()))
 				.setHeader(t("common.created")).setSortable(true).setAutoWidth(true).setFlexGrow(0);
-		grid.addColumn(game -> String.format("%s [%s]", game.name(), game.gameId())).setHeader(t("common.game")).setAutoWidth(true);
+		grid.addColumn(game -> String.format("%s [%s]", game.name(), game.gameId())).setHeader(t("common.game"))
+				.setTooltipGenerator(game -> t("pairs.clickHint")).setAutoWidth(true);
 		grid.addColumn(game -> game.finished() ? t("matrix.finished") : t("matrix.notFinished")).setHeader(t("common.status")).setAutoWidth(true);
+		grid.addColumn(game -> game.finished() ? winners.getOrDefault(game.gameId(), "…") : "").setHeader(t("matrix.winner")).setAutoWidth(true);
 		grid.addColumn(SharedGame::turnsTogether).setHeader(t("matrix.sharedTurns")).setSortable(true).setAutoWidth(true);
 		grid.addColumn(game -> race(game.raceA())).setHeader(t("matrix.raceOf", a.username())).setAutoWidth(true);
 		grid.addColumn(SharedGame::rankA).setHeader(t("matrix.rankOf", a.username())).setAutoWidth(true);
@@ -199,9 +209,37 @@ class PlayerMatrixPanel extends VerticalLayout {
 		grid.addThemeVariants(GridVariant.LUMO_COMPACT, GridVariant.LUMO_ROW_STRIPES);
 		grid.setAllRowsVisible(true);
 		grid.setItems(games);
+		grid.addItemClickListener(event -> openGame.accept(event.getItem().gameId(), event.getItem().name()));
+		grid.getStyle().set("cursor", "pointer");
 		details.removeAll();
 		details.add(new H4(t("matrix.gamesTitle", a.username(), b.username(),
 				games.size(), turns)), new HorizontalLayout(graphButton(a), graphButton(b)), grid);
+		loadWinners(games, winners, grid);
+	}
+
+	/** the histories only tell the ranks of the two players, so every finished game is asked for its winners */
+	private void loadWinners(List<SharedGame> games, Map<String, String> winners, Grid<SharedGame> grid) {
+		List<String> finished = games.stream().filter(SharedGame::finished).map(SharedGame::gameId).toList();
+		if (finished.isEmpty()) {
+			return;
+		}
+		UI ui = UI.getCurrent();
+		PlayerDeepAnalysisPanel.poll(ui, 1);
+		new Thread(() -> {
+			Map<String, String> loaded = new ConcurrentHashMap<>();
+			matrixService.loadWinners(finished, (id, names) -> loaded.put(id, names == null ? "?" : String.join(", ", names)));
+			try {
+				ui.access(() -> {
+					PlayerDeepAnalysisPanel.poll(ui, -1);
+					winners.putAll(loaded);
+					grid.getDataProvider().refreshAll();
+					grid.recalculateColumnWidths();
+				});
+			}
+			catch (UIDetachedException exc) {
+				// the page was closed, nobody is left to be told
+			}
+		}, "matrix-winners").start();
 	}
 
 	private static Button graphButton(Participant player) {

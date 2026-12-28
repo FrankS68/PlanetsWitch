@@ -124,7 +124,8 @@ For one game the matrix shows which of its players have already played together.
 second tab in the details of a game.
 
 - The number counts other games in which both took part **at the same time**.
-- A click on a number lists these games.
+- A click on a number lists these games with their winners. A click on a game opens its details with the
+  game analyses.
 - A **?** means: the history of a player could not be loaded.
 
 In anonymous games the names are not known, so the matrix stays empty.
