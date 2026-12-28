@@ -74,13 +74,17 @@ Fehlt ein Spieler? In den **Konstellationen** ein Spiel mit ihm suchen, rechts a
 ## Konstellationen: den Graphen lesen
 Seiten: graph
 
-Der Graph verbindet Spieler, Spiele und Top Officers. Beim Öffnen zeigt er die ersten drei jeder Rasse
-und die Spiele, in denen sich mehrere von ihnen getroffen haben.
+Der Graph verbindet Spieler, Spiele und Top Officers. Beim Öffnen zeigt er **Meine Spiele**: dich
+und deine Spiele der letzten zwölf Monate. Fehlende lädt die App dabei von planets.nu nach.
+
+Oben in der Auswahl der Suchen findest du auch **Top Officers**: die ersten drei jeder Rasse und die Spiele,
+in denen sich mehrere von ihnen getroffen haben. Damit beginnt die Seite, wenn du nicht mit einem
+planets.nu-Konto angemeldet bist.
 
 - **Gelbe** Spiele sind beendet, **grüne** nicht. Top Officers sind lila Dreiecke.
 - **Bewegen:** mit gedrückter Maustaste ziehen, mit dem Mausrad zoomen.
-- **Spiele seit:** zeigt nur Spiele, die ab diesem Tag erstellt wurden (am Anfang die letzten sechs Monate).
-  Feld leeren zeigt alle.
+- **Spiele seit:** zeigt nur Spiele, die ab diesem Tag erstellt wurden (bei **Meine Spiele**
+  zwölf Monate, bei **Top Officers** sechs). Feld leeren zeigt alle.
 
 **Rechtsklick auf ein Spiel:** Spieler laden, Scores öffnen, Details anzeigen, Archiv laden.
 

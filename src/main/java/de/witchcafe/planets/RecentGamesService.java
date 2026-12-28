@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
@@ -33,12 +34,33 @@ public class RecentGamesService {
 
 	private final GamesService gamesService;
 	private final PlayerRepository playerRepository;
-	/** account id to the time of the last load */
-	private final Map<String, Instant> loaded = new HashMap<>();
+	/** account id to the last load */
+	private final Map<String, Load> loaded = new HashMap<>();
+
+	/** when the games were loaded, and from which creation date on */
+	private record Load(Instant time, LocalDate since) {
+	}
 
 	RecentGamesService(GamesService gamesService, PlayerRepository playerRepository) {
 		this.gamesService = gamesService;
 		this.playerRepository = playerRepository;
+	}
+
+	/**
+	 * The name in the upper/lower case planets.nu uses, which is not the one typed at the login: from
+	 * the stored players, otherwise from planets.nu. Stores nothing. Empty when there is no such
+	 * account or planets.nu does not answer.
+	 */
+	public Optional<String> exactName(String name) {
+		try {
+			List<Player> players = playerRepository.findByNameIgnoreCase(name);
+			return players.isEmpty() ? account(name).map(account -> String.valueOf(account.get("username")))
+					: Optional.of(players.get(0).getName());
+		}
+		catch (Exception exc) {
+			System.err.println(String.format("looking up player %s failed: %s", name, exc.getMessage()));
+			return Optional.empty();
+		}
 	}
 
 	/**
@@ -71,8 +93,8 @@ public class RecentGamesService {
 
 	private int loadGames(Player player, LocalDate since) {
 		String accountId = player.getAccountid().replace(".0", "");
-		Instant last = loaded.get(accountId);
-		if (last != null && last.plus(FRESH).isAfter(Instant.now())) {
+		Load last = loaded.get(accountId);
+		if (last != null && !last.since().isAfter(since) && last.time().plus(FRESH).isAfter(Instant.now())) {
 			return 0;
 		}
 		List<GameHistory> history = PlayerMatrixService.parseHistory(gamesService.getLinkedTreeMapFromUrl(
@@ -93,7 +115,7 @@ public class RecentGamesService {
 		if (changed) {
 			playerRepository.save(player);
 		}
-		loaded.put(accountId, Instant.now());
+		loaded.put(accountId, new Load(Instant.now(), since));
 		return newGames;
 	}
 
@@ -108,11 +130,9 @@ public class RecentGamesService {
 		if (!players.isEmpty()) {
 			return players.get(0);
 		}
-		LinkedTreeMap<String, Object> profile = gamesService.getLinkedTreeMapFromUrl(
-				gamesService.getPlanetsTemplate().profileByUsername(name));
+		Map<?, ?> account = account(name).orElse(null);
 		// the filter compares exactly, so a name in other upper/lower case would not be shown anyway
-		if (profile == null || !(profile.get("account") instanceof Map<?, ?> account)
-				|| !name.equals(account.get("username"))) {
+		if (account == null || !name.equals(account.get("username"))) {
 			return null;
 		}
 		String accountId = String.valueOf(((Number) account.get("id")).longValue());
@@ -124,5 +144,13 @@ public class RecentGamesService {
 		// a known account with another name was renamed
 		player.setName(name);
 		return playerRepository.save(player);
+	}
+
+	/** the account planets.nu knows by this name, in any upper/lower case */
+	private Optional<Map<?, ?>> account(String name) {
+		LinkedTreeMap<String, Object> profile = gamesService.getLinkedTreeMapFromUrl(
+				gamesService.getPlanetsTemplate().profileByUsername(name));
+		return profile != null && profile.get("account") instanceof Map<?, ?> account && account.get("username") != null
+				? Optional.of(account) : Optional.empty();
 	}
 }

@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface PlayerRepository extends Neo4jRepository<Player, String> {
     List<Player> findByName(String name);
+    List<Player> findByNameIgnoreCase(String name);
     Player findByAccountid(String accountId);
     Boolean existsByAccountid(String accountId);
     

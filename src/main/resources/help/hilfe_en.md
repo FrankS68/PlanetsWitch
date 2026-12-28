@@ -73,13 +73,16 @@ Is a player missing? In the **Constellations** find a game with them, right-clic
 ## Constellations: reading the graph
 Seiten: graph
 
-The graph connects players, games and top officers. When opened it shows the first three of each race
-and the games in which several of them have met.
+The graph connects players, games and top officers. When opened it shows **My games**: you and
+your games of the last twelve months. The app loads missing ones from planets.nu.
+
+The list of searches at the top also offers **Top officers**: the first three of each race and the games in
+which several of them have met. The page starts with it if you are not logged in with a planets.nu account.
 
 - **Yellow** games are finished, **green** ones are not. Top officers are purple triangles.
 - **Move:** drag with the mouse button held down, zoom with the mouse wheel.
-- **Games since:** only shows games created from this day on (at the start the last six months).
-  Clear the field to see all.
+- **Games since:** only shows games created from this day on (twelve months in **My games**,
+  six in **Top officers**). Clear the field to see all.
 
 **Right-click a game:** load players, open scores, show details, load archive.
 

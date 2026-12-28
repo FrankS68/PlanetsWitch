@@ -74,13 +74,17 @@ painikkeella ja valitse **Lataa pelaajat**.
 ## Konstellaatiot: graafin lukeminen
 Seiten: graph
 
-Graafi yhdistää pelaajat, pelit ja parhaat upseerit. Avattaessa se näyttää kunkin rodun kolme ensimmäistä
-ja pelit, joissa useampi heistä on kohdannut.
+Graafi yhdistää pelaajat, pelit ja parhaat upseerit. Avattaessa se näyttää näkymän
+**Omat pelit**: sinut ja pelisi viimeisten kahdentoista kuukauden ajalta. Puuttuvat pelit sovellus lataa
+palvelusta planets.nu.
+
+Ylhäällä hakujen luettelossa on myös **Parhaat upseerit**: kunkin rodun kolme ensimmäistä ja pelit, joissa
+useampi heistä on kohdannut. Sivu alkaa siitä, jos et ole kirjautunut planets.nu-tilillä.
 
 - **Keltaiset** pelit ovat päättyneet, **vihreät** eivät. Parhaat upseerit ovat violetteja kolmioita.
 - **Liikuttaminen:** vedä hiiren painike painettuna, zoomaa hiiren rullalla.
-- **Pelit alkaen:** näyttää vain tästä päivästä alkaen luodut pelit (aluksi viimeiset kuusi kuukautta).
-  Tyhjennä kenttä nähdäksesi kaikki.
+- **Pelit alkaen:** näyttää vain tästä päivästä alkaen luodut pelit (näkymässä **Omat pelit**
+  kaksitoista kuukautta, näkymässä **Parhaat upseerit** kuusi). Tyhjennä kenttä nähdäksesi kaikki.
 
 **Hiiren oikea painike pelin päällä:** lataa pelaajat, avaa pisteet, näytä tiedot, lataa arkisto.
 
