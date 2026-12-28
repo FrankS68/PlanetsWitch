@@ -44,6 +44,7 @@ import jakarta.annotation.security.PermitAll;
 import de.witchcafe.base.ui.component.ViewToolbar;
 import de.witchcafe.planets.GameAnalysisService;
 import de.witchcafe.planets.GameArchiveService;
+import de.witchcafe.planets.GameWinnersService;
 import de.witchcafe.planets.GamesService;
 import de.witchcafe.planets.GraphDataService;
 import de.witchcafe.planets.GraphDataService.GraphData;
@@ -120,6 +121,7 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
 	private final GraphDataService graphDataService;
 	private final GamesService gamesService;
 	private final GameArchiveService gameArchiveService;
+	private final GameWinnersService gameWinnersService;
 
     public GraphView(
     		SavedSearchService savedSearchService,
@@ -131,7 +133,8 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
     		AuthenticationContext authenticationContext,
     		GraphDataService graphDataService,
     		GamesService gamesService,
-    		GameArchiveService gameArchiveService) {
+    		GameArchiveService gameArchiveService,
+    		GameWinnersService gameWinnersService) {
         this.savedSearchService = savedSearchService;
         this.user = new SavedSearchService.User(currentUser.require().getUserId().toString(),
         		authenticationContext.hasRole(AppRoles.ADMIN));
@@ -142,6 +145,7 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
         this.graphDataService = graphDataService;
         this.gamesService = gamesService;
         this.gameArchiveService = gameArchiveService;
+        this.gameWinnersService = gameWinnersService;
         this.ownName = user.id().startsWith(PLANETS_USER)
         		? recentGamesService.exactName(user.id().substring(PLANETS_USER.length())).orElse(null) : null;
         this.myGames = ownName == null ? null : new SavedSearch(t("graph.myGames"), user.id(), false);
@@ -286,6 +290,7 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
                 Notification.show(t("graph.truncated"),
                         8000, Notification.Position.BOTTOM_START);
             }
+            loadWinners(data.withoutWinners());
             return data.json();
         }
         catch (GraphQueryException e) {
@@ -294,6 +299,31 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
                     8000, Notification.Position.BOTTOM_START);
             return "{\"nodes\":[],\"relationships\":[]}";
         }
+    }
+
+    /** asks planets.nu in the background who won these games; the lines to them get their colour afterwards */
+    private void loadWinners(List<String> gameIds) {
+        if (gameIds.isEmpty()) {
+            return;
+        }
+        UI ui = UI.getCurrent();
+        PlayerDeepAnalysisPanel.poll(ui, 1);
+        new Thread(() -> {
+            Map<String, List<String>> winners = Map.of();
+            try {
+                winners = gameWinnersService.loadMissing(gameIds);
+            }
+            catch (Exception e) {
+                log.warn("loading winners failed", e);
+            }
+            finally {
+                String json = new Gson().toJson(winners);
+                ui.access(() -> {
+                    PlayerDeepAnalysisPanel.poll(ui, -1);
+                    ui.getPage().executeJs("window.setWinners(JSON.parse($0));", json);
+                });
+            }
+        }, "graph-winners").start();
     }
 
     /**
@@ -342,11 +372,11 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
     }
 
     private void showLoadedGames(RecentGamesService.Result result) {
+        // the filter may have changed meanwhile: only what it matches now is added; known games are drawn again
+        if ((result.newGames() > 0 || result.newStatus() > 0) && !isCustomCypher()) {
+            addCypher(filter.toCypher());
+        }
         if (result.newGames() > 0) {
-            // the filter may have changed meanwhile: only what it matches now is added
-            if (!isCustomCypher()) {
-                addCypher(filter.toCypher());
-            }
             Notification.show(result.newGames() == 1 ? t("graph.oneNewGame")
                     : t("graph.newGames", result.newGames()));
         }
@@ -668,10 +698,11 @@ window.showGraph = function(data) {
 // neovis numbers the edges by their count instead of using the relationship id, so a relationship
 // loaded again (additive loads from the context menu) becomes a second edge. These duplicates are
 // hidden; removing them would lower the count and the next new edge would overwrite an existing one.
+// The newest one stays visible, it has the current data.
 window.hideDuplicateEdges = function(viz) {
 	const seen = new Set();
 	const duplicates = [];
-	viz.edges.get().forEach(edge => {
+	viz.edges.get().reverse().forEach(edge => {
 		const key = edge.from + '-' + edge.raw.type + '-' + edge.to;
 		if (!seen.has(key)) {
 			seen.add(key);
@@ -681,6 +712,44 @@ window.hideDuplicateEdges = function(viz) {
 	});
 	if (duplicates.length > 0) {
 		viz.edges.update(duplicates);
+	}
+}
+
+// winners by game id that were loaded after the graph was drawn
+window.gameWinners = {};
+
+window.setWinners = function(winners) {
+	Object.assign(window.gameWinners, winners);
+	const viz = window.visualisation && window.visualisation.getVisualisation();
+	if (viz) window.colorOutcomes(viz);
+}
+
+const OUTCOME_COLORS = { won: '#ffd700', survived: '#2b7ce9', defeated: '#ff002b', unknown: '#9e9e9e' };
+
+// how a finished game ended for the player at the other end of the line
+window.gameOutcome = function(player, playedIn, winners) {
+	const name = String(player.name).trim().toLowerCase();
+	if (winners && winners.some(winner => winner.trim().toLowerCase() === name)) return 'won';
+	if (playedIn.ends > 0) return 'defeated';
+	return winners && playedIn.ends === 0 ? 'survived' : 'unknown';
+}
+
+// the lines from the players to finished games show the outcome, those to other games stay as they are
+window.colorOutcomes = function(viz) {
+	const changes = [];
+	viz.edges.get().forEach(edge => {
+		if (edge.raw.type !== 'playedIn') return;
+		const player = viz.nodes.get(edge.from);
+		const game = viz.nodes.get(edge.to);
+		if (!player || !game || game.raw.properties.statusname !== 'Finished') return;
+		const winners = game.raw.properties.winners || window.gameWinners[game.raw.properties.gameId];
+		const color = OUTCOME_COLORS[window.gameOutcome(player.raw.properties, edge.raw.properties, winners)];
+		if (!edge.color || edge.color.color !== color) {
+			changes.push({ id: edge.id, width: 3, color: { color: color, highlight: color, hover: color } });
+		}
+	});
+	if (changes.length > 0) {
+		viz.edges.update(changes);
 	}
 }
 
@@ -831,6 +900,7 @@ window.drawembedded = function(data) {
 	viz.registerOnEvent('error', event => console.error('graph not drawn', event.error));
 	viz.registerOnEvent('completed', () => {
 		hideDuplicateEdges(viz);
+		colorOutcomes(viz);
 		window.trackVizView(viz.network);
 	});
 	viz.render();

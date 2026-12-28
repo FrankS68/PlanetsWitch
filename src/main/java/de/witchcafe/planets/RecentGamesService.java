@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
@@ -26,10 +27,11 @@ public class RecentGamesService {
 
 	/**
 	 * @param newGames number of games the players were not linked to before
+	 * @param newStatus number of games known before whose status changed, e.g. to finished
 	 * @param unknown  names or account ids without a player, neither stored nor at planets.nu
 	 * @param failed   names or account ids whose games could not be loaded
 	 */
-	public record Result(int newGames, List<String> unknown, List<String> failed) {
+	public record Result(int newGames, int newStatus, List<String> unknown, List<String> failed) {
 	}
 
 	private final GamesService gamesService;
@@ -68,7 +70,7 @@ public class RecentGamesService {
 	 * the same game twice.
 	 */
 	public synchronized Result load(List<String> names, List<String> accountIds, LocalDate since) {
-		int newGames = 0;
+		Counts counts = new Counts();
 		List<String> unknown = new ArrayList<>();
 		List<String> failed = new ArrayList<>();
 		List<String> all = new ArrayList<>(names);
@@ -80,7 +82,7 @@ public class RecentGamesService {
 				if (player == null) {
 					unknown.add(key);
 				} else {
-					newGames += loadGames(player, since);
+					loadGames(player, since, counts);
 				}
 			}
 			catch (Exception exc) {
@@ -88,26 +90,35 @@ public class RecentGamesService {
 				failed.add(key);
 			}
 		}
-		return new Result(newGames, unknown, failed);
+		return new Result(counts.newGames, counts.newStatus, unknown, failed);
 	}
 
-	private int loadGames(Player player, LocalDate since) {
+	private static class Counts {
+		int newGames;
+		int newStatus;
+	}
+
+	private void loadGames(Player player, LocalDate since, Counts counts) {
 		String accountId = player.getAccountid().replace(".0", "");
 		Load last = loaded.get(accountId);
 		if (last != null && !last.since().isAfter(since) && last.time().plus(FRESH).isAfter(Instant.now())) {
-			return 0;
+			return;
 		}
 		List<GameHistory> history = PlayerMatrixService.parseHistory(gamesService.getLinkedTreeMapFromUrl(
 				gamesService.getPlanetsTemplate().accountHistoryByAccountId(accountId)));
-		int newGames = 0;
 		boolean changed = false;
 		for (GameHistory entry : history) {
-			if (!isCreatedSince(entry.game, since)) {
+			String statusBefore = player.linkedStatus(entry.game);
+			// older games are not added, but known ones still get their new status
+			boolean outdated = statusBefore != null && !statusBefore.equals(entry.game.getStatusname());
+			if (!isCreatedSince(entry.game, since) && !outdated) {
 				continue;
 			}
 			Game game = gamesService.saveOrUpdate(entry.game);
 			if (!player.isLinkedTo(game)) {
-				newGames++;
+				counts.newGames++;
+			} else if (!Objects.equals(statusBefore, game.getStatusname())) {
+				counts.newStatus++;
 			}
 			player.linkGame(game, entry.raceid, entry.turnjoined, entry.turnleft, entry.finishrank);
 			changed = true;
@@ -116,7 +127,6 @@ public class RecentGamesService {
 			playerRepository.save(player);
 		}
 		loaded.put(accountId, new Load(Instant.now(), since));
-		return newGames;
 	}
 
 	private static boolean isCreatedSince(Game game, LocalDate since) {

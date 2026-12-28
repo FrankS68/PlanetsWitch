@@ -80,6 +80,8 @@ The list of searches at the top also offers **Top officers**: the first three of
 which several of them have met. The page starts with it if you are not logged in with a planets.nu account.
 
 - **Yellow** games are finished, **green** ones are not. Top officers are purple triangles.
+- The **line** from a player to a finished game shows how it ended for them: **gold** won,
+  **blue** survived, **red** defeated or left earlier, **grey** not known.
 - **Move:** drag with the mouse button held down, zoom with the mouse wheel.
 - **Games since:** only shows games created from this day on (twelve months in **My games**,
   six in **Top officers**). Clear the field to see all.

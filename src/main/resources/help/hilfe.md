@@ -82,6 +82,8 @@ in denen sich mehrere von ihnen getroffen haben. Damit beginnt die Seite, wenn d
 planets.nu-Konto angemeldet bist.
 
 - **Gelbe** Spiele sind beendet, **grüne** nicht. Top Officers sind lila Dreiecke.
+- Die **Linie** vom Spieler zu einem beendeten Spiel zeigt, wie es für ihn ausging: **gold** gewonnen,
+  **blau** überlebt, **rot** besiegt oder vorher ausgeschieden, **grau** nicht bekannt.
 - **Bewegen:** mit gedrückter Maustaste ziehen, mit dem Mausrad zoomen.
 - **Spiele seit:** zeigt nur Spiele, die ab diesem Tag erstellt wurden (bei **Meine Spiele**
   zwölf Monate, bei **Top Officers** sechs). Feld leeren zeigt alle.

@@ -33,8 +33,12 @@ public class GraphDataService {
 	static final int MAX_ELEMENTS = 20_000;
 	private static final Duration TIMEOUT = Duration.ofSeconds(60);
 
-	/** nodes and relationships as JSON for window.graphRecords in the graph view */
-	public record GraphData(String json, int nodes, int relationships, boolean truncated) {
+	/**
+	 * nodes and relationships as JSON for window.graphRecords in the graph view
+	 *
+	 * @param withoutWinners ids of the finished games whose winners are not stored yet
+	 */
+	public record GraphData(String json, int nodes, int relationships, boolean truncated, List<String> withoutWinners) {
 	}
 
 	/** a query Neo4j refused, the message is Neo4j's */
@@ -71,6 +75,7 @@ public class GraphDataService {
 		private final int limit;
 		private final Map<Long, Object> nodes = new LinkedHashMap<>();
 		private final Map<Long, Object> relationships = new LinkedHashMap<>();
+		private final List<String> withoutWinners = new ArrayList<>();
 		private boolean truncated;
 
 		Collector(int limit) {
@@ -112,6 +117,9 @@ public class GraphDataService {
 			entity.asMap().forEach((key, property) -> properties.put(key, plain(property)));
 			element.put("properties", properties);
 			target.put(id, element);
+			if (entity instanceof Node && "Finished".equals(properties.get("statusname")) && properties.get("winners") == null) {
+				withoutWinners.add(String.valueOf(properties.get("gameId")));
+			}
 		}
 
 		private static List<String> labels(Node node) {
@@ -137,7 +145,7 @@ public class GraphDataService {
 
 		GraphData toGraphData() {
 			String json = new Gson().toJson(Map.of("nodes", nodes.values(), "relationships", relationships.values()));
-			return new GraphData(json, nodes.size(), relationships.size(), truncated);
+			return new GraphData(json, nodes.size(), relationships.size(), truncated, List.copyOf(withoutWinners));
 		}
 	}
 

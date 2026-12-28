@@ -66,6 +66,15 @@ class GraphDataServiceTests {
 	}
 
 	@Test
+	void finishedGamesWithoutWinnersAreNamed() {
+		var collector = new GraphDataService.Collector(100);
+		collector.add(node(1, Map.of("gameId", "10", "statusname", "Finished")));
+		collector.add(node(2, Map.of("gameId", "11", "statusname", "Running")));
+		collector.add(node(3, Map.of("gameId", "12", "statusname", "Finished", "winners", List.of())));
+		assertEquals(List.of("10"), collector.toGraphData().withoutWinners());
+	}
+
+	@Test
 	void stopsAtTheLimit() {
 		var collector = new GraphDataService.Collector(1);
 		collector.add(node(1, Map.of()));
