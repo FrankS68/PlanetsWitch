@@ -33,8 +33,8 @@ public class PlayerMatrixView extends VerticalLayout implements TranslatedTitle,
 	private final Span status = new Span();
 	private final PlayerMatrixPanel matrix;
 
-	PlayerMatrixView(PlayerMatrixService matrixService) {
-		matrix = new PlayerMatrixPanel(matrixService);
+	PlayerMatrixView(PlayerMatrixService matrixService, AnalysisTabs analysisTabs) {
+		matrix = new PlayerMatrixPanel(matrixService, analysisTabs::openGame);
 		gameField.setAllowedCharPattern("[0-9]");
 		gameField.setPlaceholder(t("matrix.example"));
 		loadButton.addThemeVariants(ButtonVariant.LUMO_PRIMARY);

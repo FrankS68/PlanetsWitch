@@ -125,7 +125,7 @@ Matriisi näyttää yhdestä pelistä, ketkä sen pelaajista ovat jo pelanneet y
 toisena välilehtenä.
 
 - Luku laskee muut pelit, joissa molemmat olivat mukana **samaan aikaan**.
-- Luvun napsautus luettelee nämä pelit.
+- Luvun napsautus luettelee nämä pelit voittajineen. Pelin napsautus avaa sen tiedot ja pelianalyysit.
 - **?** tarkoittaa: pelaajan historiaa ei voitu ladata.
 
 Anonyymeissä peleissä nimet eivät ole tiedossa, joten matriisi jää tyhjäksi.

@@ -89,6 +89,23 @@ class PlayerMatrixTests {
 		assertThrows(IllegalStateException.class, () -> PlayerMatrixService.parseHistory(json("{\"success\":false}")));
 	}
 
+	private static List<String> winners(String event) {
+		return PlayerMatrixService.parseWinners(json("""
+				{"players":[{"accountid":1,"username":"anna","finishrank":2},{"accountid":2,"username":"bert","finishrank":1},
+				{"accountid":0,"username":"dead","finishrank":1}],"events":[{"eventtype":5,"description":"x has won"}%s]}""".formatted(event)));
+	}
+
+	@Test
+	void winnersComeFromTheEventAndOnlyWithoutItFromTheRank() {
+		assertEquals(List.of("king greg vii", "bert"), winners(
+				",{\"eventtype\":6,\"description\":\"@king+greg+vii and @bert have won  after 109 turns. Congratulations!\"}"));
+		assertEquals(List.of("emir", "redwolfe", "maktub"), winners(
+				",{\"eventtype\":6,\"description\":\"emir and redwolfe and maktub have won.The game has ended.\"}"));
+		assertEquals(List.of("anna"), winners(",{\"eventtype\":6,\"description\":\"anna has won. The game has ended.\"}"));
+		assertEquals(List.of("bert"), winners(""));
+		assertThrows(IllegalStateException.class, () -> PlayerMatrixService.parseWinners(json("{\"success\":false}")));
+	}
+
 	@Test
 	void slotsWithoutAccountAreSkipped() {
 		List<?> slots = (List<?>) json("""

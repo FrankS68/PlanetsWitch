@@ -125,7 +125,8 @@ Die Matrix zeigt für ein Spiel, welche seiner Spieler schon zusammen gespielt h
 zweiten Tab in den Details eines Spiels.
 
 - Die Zahl zählt andere Spiele, in denen beide **zur selben Zeit** dabei waren.
-- Ein Klick auf eine Zahl listet diese Spiele auf.
+- Ein Klick auf eine Zahl listet diese Spiele mit ihren Siegern auf. Ein Klick auf ein Spiel öffnet seine Details
+  mit den Spielanalysen.
 - Ein **?** heißt: Die Historie eines Spielers ließ sich nicht laden.
 
 In anonymen Spielen sind die Namen nicht bekannt, dann bleibt die Matrix leer.

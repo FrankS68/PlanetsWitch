@@ -76,7 +76,7 @@ class GameDetailsPanel extends TabSheet {
 	private final VerticalLayout details = new VerticalLayout();
 
 	GameDetailsPanel(String gameId, GamesService gamesService, GameAnalysisService analysisService,
-			PlayerMatrixService matrixService, Consumer<GameAnalysis> openAnalysis,
+			PlayerMatrixService matrixService, BiConsumer<String, String> openGame, Consumer<GameAnalysis> openAnalysis,
 			BiConsumer<Integer, String> openPostmortem, boolean canRequest, Function<String, Component> playerButton,
 			Function<List<String>, Component> allPlayersButton) {
 		this.gameId = gameId;
@@ -90,7 +90,7 @@ class GameDetailsPanel extends TabSheet {
 		setWidthFull();
 		details.setPadding(false);
 		add(t("gameDetails.details"), details);
-		PlayerMatrixPanel matrix = new PlayerMatrixPanel(matrixService);
+		PlayerMatrixPanel matrix = new PlayerMatrixPanel(matrixService, openGame);
 		Tab matrixTab = add(t("gameDetails.matrix"), matrix);
 		matrixTab.setTooltipText(t("gameDetails.matrixHint"));
 		LazyPanel<List<Event>> events = new LazyPanel<>(() -> gamesService.getEventsByGameid(gameId), GameEventsView::createEvents);

@@ -258,7 +258,7 @@ public class AnalysisTabs extends TabSheet {
 	public void openGame(String gameId, String name) {
 		open("details:" + gameId, name == null || name.isBlank() ? gameId : name, t("tabs.game",
 				name == null ? "" : name, gameId),
-				() -> new GameDetailsPanel(gameId, gamesService, analysisService, matrixService,
+				() -> new GameDetailsPanel(gameId, gamesService, analysisService, matrixService, this::openGame,
 						this::open, (slot, username) -> openPostmortem(Long.parseLong(gameId), slot, username),
 						canRequest(),
 						this::createPlayerButton, this::createAllPlayersButton));
