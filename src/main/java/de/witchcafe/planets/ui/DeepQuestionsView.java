@@ -12,6 +12,7 @@ import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.GridVariant;
+import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H3;
 import com.vaadin.flow.component.html.H4;
 import com.vaadin.flow.component.html.Paragraph;
@@ -86,13 +87,13 @@ public class DeepQuestionsView extends VerticalLayout implements TranslatedTitle
 		addRow.setAlignItems(FlexComponent.Alignment.BASELINE);
 		add(addRow);
 
-		grid.addColumn(question -> data(question.text())).setHeader(t("questions.question")).setFlexGrow(1);
+		Grid.Column<DeepQuestion> questionText = grid.addColumn(question -> data(question.text())).setHeader(t("questions.question")).setFlexGrow(1);
 		Grid.Column<DeepQuestion> answeredBy = grid.addColumn(question -> question.isAuto() ? t("questions.automatic", data(question.section())) : "Aletheia")
-				.setHeader(t("questions.answeredBy")).setAutoWidth(true).setFlexGrow(0);
-		Grid.Column<DeepQuestion> origin = grid.addColumn(question -> "frank".equals(question.origin()) ? "Frank, " + question.added()
-				: t("questions.standard", question.added()))
-				.setHeader(t("questions.origin")).setAutoWidth(true).setFlexGrow(0);
-		Grid.Column<DeepQuestion> state = grid.addColumn(this::status).setHeader(t("common.state")).setAutoWidth(true).setFlexGrow(0);
+				.setHeader(t("questions.answeredBy")).setWidth("10rem").setFlexGrow(0);
+		Grid.Column<DeepQuestion> origin = grid.addColumn(question -> "frank".equals(question.origin()) ? "Frank, " + unbroken(question.added())
+				: t("questions.standard", unbroken(question.added())))
+				.setHeader(t("questions.origin")).setWidth("6.5rem").setFlexGrow(0);
+		Grid.Column<DeepQuestion> state = grid.addColumn(this::status).setHeader(t("common.state")).setWidth("8.5rem").setFlexGrow(0);
 		grid.addComponentColumn(question -> {
 			Checkbox active = new Checkbox(question.active());
 			active.setEnabled(!question.isAuto());
@@ -106,6 +107,7 @@ public class DeepQuestionsView extends VerticalLayout implements TranslatedTitle
 		}).setHeader(t("questions.active")).setAutoWidth(true).setFlexGrow(0);
 		grid.addThemeVariants(GridVariant.LUMO_COMPACT, GridVariant.LUMO_ROW_STRIPES, GridVariant.LUMO_WRAP_CELL_CONTENT);
 		NarrowScreen.hideColumns(grid, List.of(answeredBy, origin, state));
+		keepReadable(questionText);
 		grid.setAllRowsVisible(true);
 		grid.addSelectionListener(event -> showAnswers(event.getFirstSelectedItem().orElse(null)));
 		add(new Span(t("questions.clickHint")), grid);
@@ -149,6 +151,27 @@ public class DeepQuestionsView extends VerticalLayout implements TranslatedTitle
 		return t(question.active() ? "questions.status" : "questions.statusInactive", current, outdated, open);
 	}
 
+	/** keeps dates in the text from being wrapped at their hyphens */
+	private static String unbroken(String text) {
+		return text == null ? "" : text.replace('-', '\u2011');
+	}
+
+	private static String answerState(Row row) {
+		return row.answer().map(answer -> t(row.dossier().isCurrent(answer) ? "questions.current" : "questions.outdated", day(answer.answered())))
+				.orElse(t("questions.open"));
+	}
+
+	private static Div secondary(String text) {
+		Div div = new Div(text);
+		div.getStyle().set("color", "var(--lumo-secondary-text-color)").set("font-size", "var(--lumo-font-size-xs)");
+		return div;
+	}
+
+	/** the column with the long text takes the rest of the width, but never less than this; then the table scrolls sideways */
+	private static <T> void keepReadable(Grid.Column<T> column) {
+		NarrowScreen.observe(column.getGrid(), narrow -> column.setWidth(narrow ? "10rem" : "18rem"));
+	}
+
 	private void showAnswers(DeepQuestion question) {
 		answerArea.removeAll();
 		if (question == null) {
@@ -160,12 +183,15 @@ public class DeepQuestionsView extends VerticalLayout implements TranslatedTitle
 					data(question.section()))));
 		}
 		Grid<Row> answers = new Grid<>();
-		answers.addColumn(row -> row.dossier().username()).setHeader(t("common.player")).setAutoWidth(true).setFlexGrow(0);
+		Grid.Column<Row> name = answers.addColumn(row -> row.dossier().username()).setHeader(t("common.player")).setAutoWidth(true).setFlexGrow(0);
 		if (!question.isAuto()) {
-			answers.addColumn(row -> row.answer().map(answer -> row.dossier().isCurrent(answer)
-					? t("questions.current", day(answer.answered())) : t("questions.outdated", day(answer.answered()))).orElse(t("questions.open")))
-					.setHeader(t("common.state")).setAutoWidth(true).setFlexGrow(0);
-			answers.addColumn(row -> row.answer().map(Answer::text).orElse("")).setHeader(t("questions.answer")).setFlexGrow(1);
+			Grid.Column<Row> state = answers.addColumn(DeepQuestionsView::answerState).setHeader(t("common.state")).setAutoWidth(true).setFlexGrow(0);
+			// phones: one column for both, so that the answer gets the space
+			Grid.Column<Row> playerAndState = answers.addComponentColumn(row -> new Div(new Div(row.dossier().username()), secondary(unbroken(answerState(row)))))
+					.setHeader(t("common.player")).setWidth("7rem").setFlexGrow(0);
+			Grid.Column<Row> text = answers.addColumn(row -> row.answer().map(Answer::text).orElse("")).setHeader(t("questions.answer")).setFlexGrow(1);
+			NarrowScreen.switchColumns(answers, List.of(name, state), List.of(playerAndState));
+			keepReadable(text);
 		}
 		answers.addThemeVariants(GridVariant.LUMO_COMPACT, GridVariant.LUMO_WRAP_CELL_CONTENT);
 		answers.setAllRowsVisible(true);
