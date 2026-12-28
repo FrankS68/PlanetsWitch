@@ -2,8 +2,6 @@ package de.witchcafe.planets;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import java.util.List;
-
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
@@ -34,7 +32,7 @@ class Neo4JTests {
 	
 	@Test
 	void testMatchAllGames() {
-	    List result = neo4jClient.query("MATCH (g:Game) RETURN g").fetchAs(List.class).one().get();
+	    var result = neo4jClient.query("MATCH (g:Game) RETURN g").fetch().all();
 	    System.out.println("Nativ gezählt: " + result);
 	}
 	
