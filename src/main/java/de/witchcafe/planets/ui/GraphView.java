@@ -6,6 +6,7 @@ import de.witchcafe.i18n.Texts;
 import de.witchcafe.i18n.TranslatedTitle;
 import java.text.DateFormatSymbols;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -68,7 +69,7 @@ import de.witchcafe.planets.ui.GraphFilter.Operator;
 public class GraphView extends VerticalLayout implements TranslatedTitle, BeforeEnterObserver {
 
 	/**
-	 * Start view without a filter: the top 3 officers of each race (latest leaderboard load), their
+	 * The calculated view "Top Officers": the top 3 officers of each race (latest leaderboard load), their
 	 * players and the games in which at least two of these players met. The whole graph is too big
 	 * for the browser (about 9000 relationships on spiekeroog). %s limits the games by creation date.
 	 */
@@ -89,11 +90,22 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
 	/** default of the "Spiele seit" date: games created in the last six months */
 	static final int DEFAULT_MONTHS = 6;
 
+	/** "Meine Spiele" shows the user's games created in the last twelve months */
+	static final int MY_GAMES_MONTHS = 12;
+
+	/** user ids of planets.nu accounts start with this; other logins (Discord) name no player */
+	private static final String PLANETS_USER = "planets:";
+
 	private final GraphFilter filter = new GraphFilter(Condition.all());
 	private GraphFilterDialog filterDialog;
 	private final ComboBox<SavedSearch> savedSearches = new ComboBox<>();
 	private final DatePicker gamesSince = new DatePicker();
-	/** true while the top officers start view is the base of the graph (opened without ?player=) */
+	/** the user's name at planets.nu, null when unknown: then there is no view "Meine Spiele" */
+	private final String ownName;
+	/** calculated views, offered above the saved searches but never stored; myGames is null without ownName */
+	private final SavedSearch myGames;
+	private final SavedSearch topOfficers;
+	/** true while the top officers view is the base of the graph */
 	private boolean showStartView;
 	/** false until the graph was drawn once; afterwards an attach only puts the drawn graph back */
 	private boolean drawn;
@@ -130,6 +142,10 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
         this.graphDataService = graphDataService;
         this.gamesService = gamesService;
         this.gameArchiveService = gameArchiveService;
+        this.ownName = user.id().startsWith(PLANETS_USER)
+        		? recentGamesService.exactName(user.id().substring(PLANETS_USER.length())).orElse(null) : null;
+        this.myGames = ownName == null ? null : new SavedSearch(t("graph.myGames"), user.id(), false);
+        this.topOfficers = new SavedSearch(t("graph.topOfficers"), user.id(), false);
         setSizeFull();
         setPadding(false);
 
@@ -138,7 +154,12 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
         savedSearches.setClearButtonVisible(true);
         savedSearches.addValueChangeListener(e -> {
         	if (e.isFromClient() && e.getValue() != null) {
-        		loadSearch(e.getValue());
+        		if (isCalculated(e.getValue())) {
+        			selectCalculated(e.getValue());
+        			renderFilter();
+        		} else {
+        			loadSearch(e.getValue());
+        		}
         	}
         });
         refreshSavedSearches();
@@ -184,6 +205,23 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
         		.setCancel(t("wish.cancel"));
     }
 
+    private boolean isCalculated(SavedSearch search) {
+        return search != null && (search == myGames || search == topOfficers);
+    }
+
+    /** prepares the filter and the date for a calculated view, without drawing it */
+    private void selectCalculated(SavedSearch view) {
+        showStartView = view == topOfficers;
+        if (showStartView) {
+            filter.clear();
+        } else {
+            filter.reset(new Condition("Player", "name", Operator.EQUALS, ownName));
+        }
+        gamesSince.setValue(LocalDate.now().minusMonths(showStartView ? DEFAULT_MONTHS : MY_GAMES_MONTHS));
+        filter.setGamesSince(gamesSince.getValue());
+        savedSearches.setValue(view);
+    }
+
     /** shows a saved search: its tree, or its hand edited query */
     private void loadSearch(SavedSearch search) {
         showStartView = false;
@@ -201,11 +239,20 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
 
     private void refreshSavedSearches() {
         SavedSearch selected = savedSearches.getValue();
-        List<SavedSearch> all = savedSearchService.findVisible(user);
+        List<SavedSearch> all = new ArrayList<>();
+        if (myGames != null) {
+            all.add(myGames);
+        }
+        all.add(topOfficers);
+        all.addAll(savedSearchService.findVisible(user));
         savedSearches.setItems(all);
+        if (isCalculated(selected)) {
+            savedSearches.setValue(selected);
+            return;
+        }
         // reselect by name and visibility, the saved entities are new instances
         savedSearches.setValue(selected == null ? null
-        		: all.stream().filter(s -> s.getName().equals(selected.getName()) && s.isPublic() == selected.isPublic())
+        		: all.stream().filter(s -> !isCalculated(s) && s.getName().equals(selected.getName()) && s.isPublic() == selected.isPublic())
         				.findFirst().orElse(null));
     }
 
@@ -250,7 +297,8 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
     }
 
     /**
-     * Loads the games of the last six months of all players named in the conditions from planets.nu.
+     * Loads the recent games of all players named in the conditions from planets.nu: those the "Spiele
+     * seit" date asks for, at least the last six and at most the last twelve months.
      * The graph shows the stored data meanwhile, new games are added to it afterwards. The filter
      * still decides what is shown, e.g. a condition on the games or a later "Spiele seit" date.
      */
@@ -263,12 +311,13 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
         if (names.isEmpty() && accountIds.isEmpty()) {
             return;
         }
+        LocalDate since = loadSince(filter.getGamesSince(), LocalDate.now());
         UI ui = UI.getCurrent();
         PlayerDeepAnalysisPanel.poll(ui, 1);
         new Thread(() -> {
             RecentGamesService.Result result = null;
             try {
-                result = recentGamesService.load(names, accountIds, LocalDate.now().minusMonths(DEFAULT_MONTHS));
+                result = recentGamesService.load(names, accountIds, since);
             }
             finally {
                 RecentGamesService.Result loaded = result;
@@ -280,6 +329,16 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
                 });
             }
         }, "graph-recent-games").start();
+    }
+
+    /** the creation date from which games are loaded; without a date the last six months as well */
+    static LocalDate loadSince(LocalDate shownSince, LocalDate today) {
+        LocalDate latest = today.minusMonths(DEFAULT_MONTHS);
+        LocalDate earliest = today.minusMonths(MY_GAMES_MONTHS);
+        if (shownSince == null || shownSince.isAfter(latest)) {
+            return latest;
+        }
+        return shownSince.isBefore(earliest) ? earliest : shownSince;
     }
 
     private void showLoadedGames(RecentGamesService.Result result) {
@@ -311,7 +370,7 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
     }
 
     /**
-     * The filter's query. While the start view is shown, the top officers stay the base of the graph
+     * The filter's query. While the top officers view is shown, the top officers stay the base of the graph
      * and nodes loaded from the context menu (the filter's OR branches) are added to them.
      */
     private String currentCypher() {
@@ -323,9 +382,12 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
         return filter.isEmpty() ? topOfficers : topOfficers + "\nUNION\n" + filter.toCypher();
     }
 
-    /** a query from the filter dialog replaces the start view */
+    /** a query from the filter dialog replaces the calculated view */
     private void applyFromDialog(String cypher) {
         showStartView = false;
+        if (isCalculated(savedSearches.getValue())) {
+            savedSearches.setValue(null);
+        }
         renderCypher(cypher);
     }
 
@@ -493,7 +555,8 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
 
     /**
      * graph?player=<accountid> starts with that player and everything connected to it
-     * (games, officers) instead of the top officers start view.
+     * (games, officers). Otherwise the view starts with the user's own games, or with the top
+     * officers for users without a planets.nu account.
      */
     @Override
     public void beforeEnter(BeforeEnterEvent event) {
@@ -506,11 +569,12 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
         	return;
         }
         if (player == null) {
-        	filter.clear();
+        	selectCalculated(myGames != null ? myGames : topOfficers);
         } else {
         	filter.reset(player);
+        	showStartView = false;
+        	savedSearches.setValue(null);
         }
-        showStartView = filter.isEmpty();
         if (filterDialog != null) {
         	filterDialog.refresh();
         }
@@ -561,7 +625,7 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
         getElement().executeJs(createSetup());
         getElement().executeJs("drawembedded(JSON.parse($0))", loadGraph(currentCypher()));
         getElement().executeJs("setupContextMenu()");
-        // opened with ?player=
+        // the user's own games, or opened with ?player=
         loadNamedPlayers();
     }
     

@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,6 +54,36 @@ class RecentGamesServiceTests {
 
 		assertEquals(2, service.load(List.of("lomize"), List.of("42"), SINCE).newGames());
 		verify(gamesService, times(1)).getLinkedTreeMapFromUrl(contains("account/history"));
+	}
+
+	@Test
+	void testEarlierDateIsLoadedInSpiteOfFreshPlayer() {
+		Player player = player("lomize", "42");
+		when(players.findByName("lomize")).thenReturn(List.of(player));
+
+		assertEquals(2, service.load(List.of("lomize"), List.of(), SINCE).newGames());
+		assertEquals(1, service.load(List.of("lomize"), List.of(), SINCE.minusMonths(6)).newGames());
+		assertEquals(0, service.load(List.of("lomize"), List.of(), SINCE).newGames());
+		verify(gamesService, times(2)).getLinkedTreeMapFromUrl(contains("account/history"));
+	}
+
+	@Test
+	void testExactNameOfStoredPlayer() {
+		when(players.findByNameIgnoreCase("lomize")).thenReturn(List.of(player("LoMize", "42")));
+
+		assertEquals(Optional.of("LoMize"), service.exactName("lomize"));
+		verify(gamesService, never()).getLinkedTreeMapFromUrl(any());
+	}
+
+	@Test
+	void testExactNameFromPlanetsNu() {
+		answer("username=lomize", "{\"account\": {\"id\": 175747, \"username\": \"LoMize\"}}");
+		when(gamesService.getLinkedTreeMapFromUrl(contains("username=down"))).thenThrow(new IllegalStateException("down"));
+
+		assertEquals(Optional.of("LoMize"), service.exactName("lomize"));
+		assertEquals(Optional.empty(), service.exactName("nobody"));
+		assertEquals(Optional.empty(), service.exactName("down"));
+		verify(players, never()).save(any());
 	}
 
 	@Test
