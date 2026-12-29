@@ -44,6 +44,7 @@ import de.witchcafe.planets.Postmortem;
 import de.witchcafe.planets.SlotOccupancy;
 import de.witchcafe.planets.Postmortem.Loss;
 import de.witchcafe.planets.Postmortem.Opponent;
+import de.witchcafe.planets.Postmortem.Partnership;
 import de.witchcafe.planets.Postmortem.PlanetChange;
 import de.witchcafe.planets.Postmortem.Point;
 import de.witchcafe.planets.Postmortem.Text;
@@ -201,21 +202,33 @@ class PostmortemPanel extends VerticalLayout {
 			return;
 		}
 		text.summary().forEach(paragraph -> add(new Paragraph(paragraph)));
+		addList(t("postmortem.developments"), text.developments());
+		if (text.coalitions() != null) {
+			add(new H4(t("postmortem.coalitions", data(text.coalitions().verdict()))));
+			text.coalitions().text().forEach(paragraph -> add(new Paragraph(paragraph)));
+		}
+		if (text.opponents() != null && !text.opponents().isEmpty()) {
+			add(new H4(t("postmortem.opponentsWork")), new UnorderedList(text.opponents().stream()
+					.map(opponent -> createEntry(opponent.username() + ": ", opponent.text())).toArray(ListItem[]::new)));
+		}
 		add(new H4(t("postmortem.turningPoints")));
 		UnorderedList points = new UnorderedList();
-		text.turningPoints().forEach(point -> {
-			Span title = new Span(t("postmortem.turningPoint", point.turn(), point.title()));
-			title.getStyle().set("font-weight", "600");
-			points.add(new ListItem(title, new Span(point.text())));
-		});
+		text.turningPoints().forEach(point -> points.add(
+				createEntry(t("postmortem.turningPoint", point.turn(), point.title()), point.text())));
 		add(points);
 		addList(t("postmortem.strengths"), text.strengths());
 		addList(t("postmortem.mistakes"), text.mistakes());
 		addList(t("postmortem.lessons"), text.lessons());
 	}
 
+	private static ListItem createEntry(String title, String text) {
+		Span start = new Span(title);
+		start.getStyle().set("font-weight", "600");
+		return new ListItem(start, new Span(text));
+	}
+
 	private void addList(String title, List<String> entries) {
-		if (!entries.isEmpty()) {
+		if (entries != null && !entries.isEmpty()) {
 			add(new H4(title), new UnorderedList(entries.stream().map(ListItem::new).toArray(ListItem[]::new)));
 		}
 	}
@@ -236,6 +249,10 @@ class PostmortemPanel extends VerticalLayout {
 		add(metric, chart, new Span(t("postmortem.comparedWith") + " " + SlotChart.legend()));
 
 		add(new H4(t("postmortem.opponents")), createOpponents(post.opponents()));
+		if (post.partnerships() != null) {
+			add(new H4(t("postmortem.partnerships")));
+			add(post.partnerships().isEmpty() ? new Span(t("postmortem.noPartnerships")) : createPartnerships(post));
+		}
 		add(new Span(t("postmortem.mineHits", post.mineHits())));
 		add(createDetails(t("postmortem.losses", post.losses().size()), createLosses(post.losses())));
 		add(createDetails(t("postmortem.planetChanges",
@@ -280,6 +297,17 @@ class PostmortemPanel extends VerticalLayout {
 		grid.addColumn(Opponent::shipsDestroyed).setHeader(t("postmortem.shipsDestroyed")).setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
 		grid.addColumn(Opponent::planetsLost).setHeader(t("postmortem.planetsLost")).setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
 		grid.addColumn(Opponent::planetsWon).setHeader(t("postmortem.planetsWon")).setTextAlign(ColumnTextAlign.END).setAutoWidth(true);
+		return grid;
+	}
+
+	private static Grid<Partnership> createPartnerships(Postmortem post) {
+		Grid<Partnership> grid = createGrid(post.partnerships());
+		grid.addThemeVariants(GridVariant.LUMO_WRAP_CELL_CONTENT);
+		grid.addColumn(pair -> String.join(", ", pair.players())).setHeader(t("postmortem.partners")).setFlexGrow(1);
+		grid.addColumn(pair -> pair.steps().stream().map(step -> t("postmortem.partnerStep", data(step.level()), step.turn()))
+				.collect(Collectors.joining(", "))).setHeader(t("postmortem.partnerLevel")).setFlexGrow(2);
+		grid.addColumn(Partnership::end).setHeader(t("postmortem.partnerEnd")).setAutoWidth(true).setFlexGrow(0);
+		grid.addColumn(pair -> String.join(", ", pair.attackers())).setHeader(t("postmortem.partnerAttackers", post.username())).setFlexGrow(1);
 		return grid;
 	}
 

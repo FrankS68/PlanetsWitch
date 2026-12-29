@@ -71,7 +71,8 @@ ab. Abgearbeitet werden sie jede Minute von der Crontab (ohne Auftrag kein Claud
 ```
 
 **Post-mortems** (ein Spieler in einem beendeten Spiel) gehen denselben Weg: `tools/postmortem.py` rechnet die
-Zahlen aus allen Zügen des Spielers aus, danach schreibt Claude die Einschätzung. Aufträge heißen
+Zahlen aus allen Zügen des Spielers aus und liest mit `tools/opponents.py` auch die Züge von bis zu drei
+Hauptgegnern (Arbeitsweise, Partnerschaften, Nachrichten; gespeichert werden nur die Partnerschaften), danach schreibt Claude die Einschätzung. Aufträge heißen
 `postmortem-<spiel>-<slot>-<spieler>.json`, das Ergebnis liegt in
 `data/analysis/postmortem-game<spiel>-slot<slot>.json`. Ohne Spielername gilt der letzte Spieler des Slots.
 
