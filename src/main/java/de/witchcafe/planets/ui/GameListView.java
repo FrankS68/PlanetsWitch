@@ -99,21 +99,11 @@ class GameListView extends Main implements TranslatedTitle, BeforeEnterObserver 
         // gameGrid.addColumn(Game::getStatusname).setHeader("Status").setFlexGrow(10).setWidth("0px");
 
         Grid.Column<Game> options = gameGrid.addComponentColumn(item -> {
-            HorizontalLayout actions = new HorizontalLayout();
-            
-            Button editBtn = new Button(new Icon(VaadinIcon.EDIT));
-            editBtn.addClickListener(e -> System.out.println(item.getGameId()+"\t"+item.getName()));
-            
-            Button deleteBtn = new Button(new Icon(VaadinIcon.TRASH));
-            deleteBtn.addThemeVariants(ButtonVariant.LUMO_ERROR);
-            deleteBtn.addClickListener(e -> System.out.println(item.getGameId()+"\t"+item.getName()));
 			Button detailsLink = new Button(t("gameList.details"),
 					event -> analysisTabs.openGame(item.getGameId(), item.getName()));
 			detailsLink.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
-			actions.add(detailsLink, editBtn, deleteBtn);
-            
-            return actions;
-        }).setHeader(t("gameList.options")).setFlexGrow(0).setWidth("17rem");
+            return detailsLink;
+        }).setHeader(t("gameList.options")).setFlexGrow(0).setWidth("10rem");
         NarrowScreen.hideColumns(gameGrid, List.of(options, gameGrid.getColumnByKey("datecreated")));
         // the names need most of the little room
         NarrowScreen.observe(gameGrid, narrow -> gameGrid.getColumnByKey("name").setFlexGrow(narrow ? 6 : 1));
