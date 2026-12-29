@@ -23,9 +23,9 @@ import com.vaadin.flow.theme.lumo.Lumo;
 // @JsModule("apexcharts") // Vite weiß automatisch, wo in node_modules die main-Datei liegt
 // @JsModule("@appreciated/apexcharts-flow/apexcharts-wrapper.ts")
 // @NpmPackage(value = "@webcomponents/shadycss", version = "1.11.2")
-// planets data lives in Neo4j (see Neo4jConfig), JPA/H2 only holds the users of witch-auth and their wishes
-@EnableJpaRepositories(basePackages = { "de.witchcafe.auth.domain", "de.witchcafe.feedback" })
-@EntityScan(basePackages = { "de.witchcafe.planets", "de.witchcafe.auth.domain", "de.witchcafe.feedback" })
+// planets data lives in Neo4j (see Neo4jConfig), JPA/H2 only holds the users of witch-auth, their wishes and their links to players
+@EnableJpaRepositories(basePackages = { "de.witchcafe.auth.domain", "de.witchcafe.feedback", "de.witchcafe.account" })
+@EntityScan(basePackages = { "de.witchcafe.planets", "de.witchcafe.auth.domain", "de.witchcafe.feedback", "de.witchcafe.account" })
 @EnableScheduling
 public class Application implements AppShellConfigurator {
 

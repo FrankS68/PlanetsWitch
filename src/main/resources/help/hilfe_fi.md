@@ -23,6 +23,10 @@ yläkulman painikkeilla **Takaisin** ja **Analyysit** vaihdat niiden välillä.
 **Kielen** valitset valikon alaosasta. Vaihto lataa sivun uudelleen ja sulkee avoimet välilehdet.
 Aletheian kirjoittamat tekstit ovat saatavilla vain saksaksi.
 
+Jos kirjaudut Discordilla tai muulla palvelulla, voit **yhdistää planets-tilisi** valikon alaosassa. Sitä varten
+kirjoitat hetkeksi koodin planets.nu-profiilisi kuvaukseen; salasanaasi et tarvitse. Sen jälkeen näet
+myös omat pelisi ja oman post mortem -analyysisi.
+
 ## Parhaat upseerit
 Seiten: "", topofficers
 
@@ -79,7 +83,8 @@ Graafi yhdistää pelaajat, pelit ja parhaat upseerit. Avattaessa se näyttää 
 palvelusta planets.nu.
 
 Ylhäällä hakujen luettelossa on myös **Parhaat upseerit**: kunkin rodun kolme ensimmäistä ja pelit, joissa
-useampi heistä on kohdannut. Sivu alkaa siitä, jos et ole kirjautunut planets.nu-tilillä.
+useampi heistä on kohdannut. Sivu alkaa siitä, jos et ole kirjautunut
+planets.nu-tilillä etkä ole yhdistänyt sellaista.
 
 - **Keltaiset** pelit ovat päättyneet, **vihreät** eivät. Parhaat upseerit ovat violetteja kolmioita.
 - **Viiva** pelaajasta päättyneeseen peliin näyttää, miten peli päättyi hänen osaltaan: **kulta** voitti,
@@ -204,7 +209,7 @@ kysymys ylhäällä olevaan kenttään ja valitse **Lisää kysymys**: Aletheia 
 ## Käyttäjien, kirjautumisen ja toiveiden asetukset (vain ylläpitäjille)
 Seiten: admin
 
-- **Käyttäjät:** hyväksy uudet tilit, vaihda rooli, estä
+- **Käyttäjät:** hyväksy uudet tilit, vaihda rooli, estä, liitä planets-tili Discord-kirjautumiseen
 - **Kirjautuminen:** anna Discordin ja muiden palvelujen tunnistetiedot
 - **Toiveet (Vikunja):** anna Vikunjan osoite, projekti ja API-tunniste, niin jokaisesta toiveesta tulee
   tehtävä. Ilman Vikunjaa toiveet näkyvät vain kohdassa **Omat toiveet**. Sieltä ne voi lähettää

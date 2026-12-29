@@ -65,6 +65,17 @@ public class RecentGamesService {
 		}
 	}
 
+	/** the current name of a stored player by the account id, empty when the player is not stored */
+	public Optional<String> nameOfAccount(long accountId) {
+		try {
+			return Optional.ofNullable(playerRepository.findByAccountid(String.valueOf(accountId))).map(Player::getName);
+		}
+		catch (Exception exc) {
+			System.err.println(String.format("looking up account %d failed: %s", accountId, exc.getMessage()));
+			return Optional.empty();
+		}
+	}
+
 	/**
 	 * Loads the games created on or after the given day. One call at a time, so two views never link
 	 * the same game twice.

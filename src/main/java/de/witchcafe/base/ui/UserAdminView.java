@@ -6,19 +6,22 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.Route;
 
+import de.witchcafe.account.PlayerLinkPanel;
+import de.witchcafe.account.PlayerLinkService;
 import de.witchcafe.auth.AppRoles;
 import de.witchcafe.auth.domain.UserManagementService;
 import de.witchcafe.auth.ui.UserAdminPanel;
 import jakarta.annotation.security.RolesAllowed;
 
-/** Users who may log in: admit planets names, change role, block. */
+/** Users who may log in: admit planets names, change role, block, link with players. */
 @Route("admin/benutzer")
 @Menu(order = 90, icon = "vaadin:users", title = "Benutzer")
 @RolesAllowed(AppRoles.ADMIN)
 public class UserAdminView extends VerticalLayout implements TranslatedTitle {
 
-	public UserAdminView(UserManagementService userManagementService) {
+	public UserAdminView(UserManagementService userManagementService, PlayerLinkService playerLinkService) {
 		setSizeFull();
-		add(new UserAdminPanel(userManagementService, Texts.locale()).withPlanetsAdmission());
+		add(new UserAdminPanel(userManagementService, Texts.locale()).withPlanetsAdmission(),
+				new PlayerLinkPanel(userManagementService, playerLinkService));
 	}
 }

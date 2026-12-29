@@ -23,6 +23,10 @@ On a phone the menu is behind the button at the top left. There the analyses cov
 You choose the **language** at the bottom of the menu. Switching reloads the page and closes open tabs.
 The texts written by Aletheia are only available in German.
 
+If you log in with Discord or another provider, you can **link your planets account** at the bottom of the
+menu. For this you briefly put a code into the description of your profile at planets.nu; you do not need your
+password. Then **My games** and **My post-mortem** are there for you as well.
+
 ## Top Officers
 Seiten: "", topofficers
 
@@ -77,7 +81,8 @@ The graph connects players, games and top officers. When opened it shows **My ga
 your games of the last twelve months. The app loads missing ones from planets.nu.
 
 The list of searches at the top also offers **Top officers**: the first three of each race and the games in
-which several of them have met. The page starts with it if you are not logged in with a planets.nu account.
+which several of them have met. The page starts with it if you are neither logged in
+with a planets.nu account nor have linked one.
 
 - **Yellow** games are finished, **green** ones are not. Top officers are purple triangles.
 - The **line** from a player to a finished game shows how it ended for them: **gold** won,
@@ -203,7 +208,7 @@ in the field at the top and choose **Add question**: Aletheia answers it in her 
 ## Setting up users, login and wishes (admins only)
 Seiten: admin
 
-- **Users:** admit new accounts, change the role, block
+- **Users:** admit new accounts, change the role, block, assign a planets account to Discord logins
 - **Login:** enter the credentials for Discord and other providers
 - **Wishes (Vikunja):** enter address, project and API token of Vikunja, then every wish becomes a
   task. Without Vikunja the wishes are only listed under **My Wishes**. From there they can be sent
