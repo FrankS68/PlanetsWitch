@@ -5,6 +5,7 @@ import static de.witchcafe.i18n.Texts.t;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.ToDoubleFunction;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -18,6 +19,7 @@ import org.jfree.data.xy.XYSeriesCollection;
 import org.jfree.svg.SVGGraphics2D;
 import org.jfree.svg.ViewBox;
 
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Html;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.GridVariant;
@@ -54,7 +56,11 @@ class PlayerAnalysisPanel extends VerticalLayout {
 	private record Metric(String label, ToDoubleFunction<ScorePoint> value) {
 	}
 
-	PlayerAnalysisPanel(PlayerAnalysis player) {
+	/** creates the button for the post mortem of this player in a game */
+	private final Function<PlayedGame, Component> postmortemButton;
+
+	PlayerAnalysisPanel(PlayerAnalysis player, Function<PlayedGame, Component> postmortemButton) {
+		this.postmortemButton = postmortemButton;
 		setPadding(true);
 		show(player);
 	}
@@ -107,6 +113,8 @@ class PlayerAnalysisPanel extends VerticalLayout {
 		Grid<PlayedGame> grid = new Grid<>();
 		grid.addColumn(PlayedGame::dateEnded).setHeader(t("playerAnalysis.end")).setAutoWidth(true).setFlexGrow(0);
 		grid.addColumn(game -> String.format("%s [%d]", game.gameName().strip(), game.gameId())).setHeader(t("common.game")).setAutoWidth(true);
+		// next to the game: the outcome can be long and would push it out of a narrow tab
+		grid.addComponentColumn(postmortemButton::apply).setHeader(t("gameDetails.postmortem")).setAutoWidth(true);
 		grid.addColumn(PlayedGame::gameType).setHeader(t("playerAnalysis.type")).setAutoWidth(true);
 		grid.addColumn(PlayedGame::race).setHeader(t("common.race")).setAutoWidth(true);
 		grid.addColumn(game -> data(game.outcome())).setHeader(t("common.outcome")).setAutoWidth(true);

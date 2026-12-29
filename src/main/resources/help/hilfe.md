@@ -89,6 +89,7 @@ planets.nu-Konto angemeldet bist.
   zwölf Monate, bei **Top Officers** sechs). Feld leeren zeigt alle.
 
 **Rechtsklick auf ein Spiel:** Spieler laden, Scores öffnen, Details anzeigen, Archiv laden.
+Bei deinen beendeten Spielen steht dort auch **Mein Post-mortem**.
 
 **Rechtsklick auf einen Spieler:** aktive Spiele oder die ganze History laden, beendete Spiele archivieren,
 Spieleranalyse öffnen.
@@ -165,10 +166,13 @@ Analyse als Tab:
 - **Kontakte** und **Nachrichten:** wer wann mit wem geschrieben hat
 
 ## Post-mortem: warum ging das Spiel so aus?
-Seiten: details, Games
+Seiten: details, Games, playeranalysis
 
 Bei **beendeten** Spielen steht in den Details in der Spielertabelle die Spalte **Post-mortem**. **ansehen** öffnet
 ein fertiges, **erstellen …** bietet an, eines anzulegen.
+
+Zwei kürzere Wege: in den **Konstellationen** ein eigenes beendetes Spiel rechts anklicken und **Mein Post-mortem**
+wählen, oder in der **Spieleranalyse** die Spalte **Post-mortem** neben dem Namen des Spiels benutzen.
 
 Es zeigt Wendepunkte, was gut lief, was das Spiel gekostet hat und was man beim nächsten Mal anders machen
 kann, dazu den Vergleich mit Siegern und Gegnern und die verlorenen Schiffe und Planeten.

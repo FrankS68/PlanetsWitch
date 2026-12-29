@@ -89,6 +89,7 @@ useampi heistä on kohdannut. Sivu alkaa siitä, jos et ole kirjautunut planets.
   kaksitoista kuukautta, näkymässä **Parhaat upseerit** kuusi). Tyhjennä kenttä nähdäksesi kaikki.
 
 **Hiiren oikea painike pelin päällä:** lataa pelaajat, avaa pisteet, näytä tiedot, lataa arkisto.
+Omissa päättyneissä peleissäsi on myös **Oma post mortem**.
 
 **Hiiren oikea painike pelaajan päällä:** lataa käynnissä olevat pelit tai koko historia, arkistoi päättyneet
 pelit, avaa pelaaja-analyysi.
@@ -164,10 +165,13 @@ välilehteen:
 - **Yhteydet** ja **Viestit:** kuka kirjoitti kenelle ja milloin
 
 ## Post mortem: miksi peli päättyi näin?
-Seiten: details, Games
+Seiten: details, Games, playeranalysis
 
 **Päättyneissä** peleissä tietojen pelaajataulukossa on sarake **Post mortem**. **näytä** avaa
 valmiin, **luo …** tarjoaa mahdollisuuden tehdä sellaisen.
+
+Kaksi lyhyempää tietä: napsauta **Konstellaatioissa** omaa päättynyttä peliä hiiren oikealla painikkeella ja valitse
+**Oma post mortem**, tai käytä **Pelaaja-analyysissä** pelin nimen vieressä olevaa saraketta **Post mortem**.
 
 Se näyttää käännekohdat, mikä meni hyvin, mikä maksoi pelin ja mitä voisi ensi kerralla tehdä toisin,
 sekä vertailun voittajiin ja vastustajiin ja menetetyt alukset ja planeetat.

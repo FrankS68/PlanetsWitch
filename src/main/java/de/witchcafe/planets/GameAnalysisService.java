@@ -9,8 +9,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -114,6 +116,13 @@ public class GameAnalysisService {
 	public Optional<Postmortem> findPostmortem(long gameId, int slot, String username) {
 		return read(String.format("postmortem-game%d-slot%d", gameId, slot), Postmortem.class).stream()
 				.filter(post -> isSame(username, post.username())).findFirst();
+	}
+
+	/** ids of the games with a post mortem of this player */
+	public Set<String> findPostmortemGames(String username) {
+		return read("postmortem-game\\d+-slot\\d+", Postmortem.class).stream()
+				.filter(post -> isSame(username, post.username())).map(post -> String.valueOf(post.gameId()))
+				.collect(Collectors.toSet());
 	}
 
 	/** the review of a player's messages in a finished game, empty if there is none yet */
