@@ -8,8 +8,10 @@ import java.text.DateFormatSymbols;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
@@ -55,6 +57,7 @@ import de.witchcafe.auth.AppRoles;
 import de.witchcafe.auth.CurrentUser;
 import de.witchcafe.planets.SavedSearch;
 import de.witchcafe.planets.SavedSearchService;
+import de.witchcafe.planets.SlotOccupancy;
 import de.witchcafe.planets.ui.GraphFilter.Condition;
 import de.witchcafe.planets.ui.GraphFilter.Operator;
 
@@ -291,6 +294,7 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
                         8000, Notification.Position.BOTTOM_START);
             }
             loadWinners(data.withoutWinners());
+            pushOwnFinishedGames();
             return data.json();
         }
         catch (GraphQueryException e) {
@@ -440,6 +444,24 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
         		.map(c -> Map.<String, Object>of("label", c.getLabel(), "property", c.getProperty(), "values", c.values()))
         		.toList();
         getElement().executeJs("window.filterEntries = JSON.parse($0);", new Gson().toJson(entries));
+    }
+
+    /**
+     * The context menu offers the post mortem for these games: the user's finished ones. Who may not have
+     * any created (on the public server) only gets it where there is one.
+     */
+    private void pushOwnFinishedGames() {
+        if (ownName == null) {
+            return;
+        }
+        Collection<String> games = neo4jClient.query("""
+                MATCH (:Player {name: $name})-[:playedIn]->(g:Game {statusname: 'Finished'}) RETURN DISTINCT g.gameId""")
+                .bind(ownName).to("name").fetchAs(String.class).all();
+        if (!analysisTabs.canRequest()) {
+            Set<String> existing = analysisService.findPostmortemGames(ownName);
+            games = games.stream().filter(existing::contains).toList();
+        }
+        UI.getCurrent().getPage().executeJs("window.ownFinishedGames = JSON.parse($0);", new Gson().toJson(games));
     }
 
     /** Called from the context menu: removes the node from the filter and reloads the graph. */
@@ -626,6 +648,18 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
     public void openGameDetails(String gameId, String name) {
         if (gameId.matches("[0-9]+")) {
             analysisTabs.openGame(gameId, name);
+        }
+    }
+
+    /** Called from the context menu of a game the user played: opens the post mortem or the offer to create it. */
+    @ClientCallable
+    public void openOwnPostmortem(String gameId) {
+        if (ownName != null && gameId.matches("[0-9]+")) {
+            runInBackground("graph.menu.postmortem",
+                    () -> SlotOccupancy.lastOf(ownName, gamesService.getOccupancies(gameId, gamesService.loadGameDetails(gameId))),
+                    stay -> stay.ifPresentOrElse(
+                            own -> analysisTabs.openPostmortem(Long.parseLong(gameId), own.slot(), own.username()),
+                            () -> Notification.show(t("graph.notPlayed", ownName))));
         }
     }
 
@@ -956,6 +990,8 @@ window.setupContextMenu = function() {
 		        	else if (selectedNodeData.type == 'Game'){
 						console.log("Game Knoten gefunden!", nodeId);
 						playerMenu.style.display = 'none';
+						const own = (window.ownFinishedGames || []).includes(String(selectedNodeData.raw.properties.gameId));
+						document.querySelectorAll('.own-postmortem').forEach(li => li.style.display = own ? '' : 'none');
 						openMenuAt(gameMenu, position);
 		        	}
 		        	else{
@@ -1008,6 +1044,7 @@ window.handleMenuAction = function(type) {
 	if (type === 'players') window.graphView.$server.loadGamePlayers(String(p.gameId));
 	if (type === 'scores') window.graphView.$server.openScores(String(p.gameId));
 	if (type === 'details') window.graphView.$server.openGameDetails(String(p.gameId), p.name || '');
+	if (type === 'postmortem') window.graphView.$server.openOwnPostmortem(String(p.gameId));
 	if (type === 'active') window.graphView.$server.loadActiveGames(String(p.name), String(p.accountid));
 	if (type === 'history') window.graphView.$server.loadHistory(String(p.accountid));
 	if (type === 'archive') window.graphView.$server.downloadArchive(String(p.gameId));
@@ -1064,6 +1101,7 @@ window.closeMenus = function() {
 
 	private String createContextMenuDiv() {
 		return "<div><div id=\"game-context-menu\">" + menuItem("players") + menuItem("scores") + menuItem("details")
+				+ menuItem("postmortem")
 				+ menuItem("archive") + menuItem("removeFilter")
 				+ "</div><div id=\"player-context-menu\">" + menuItem("active") + menuItem("history") + menuItem("archiveFinished")
 				+ menuItem("playerAnalysis") + menuItem("removeFilter") + "</div></div>";
@@ -1071,8 +1109,13 @@ window.closeMenus = function() {
 
 	/** action as in handleMenuAction, its text is "graph.menu.*" */
 	private static String menuItem(String action) {
-		return String.format("<li%s onclick=\"handleMenuAction('%s')\">%s</li>",
-				"removeFilter".equals(action) ? " class=\"filter-remove\"" : "", action, t("graph.menu." + action));
+		// these two are only shown for some of the nodes
+		String cssClass = switch (action) {
+		case "removeFilter" -> " class=\"filter-remove\"";
+		case "postmortem" -> " class=\"own-postmortem\"";
+		default -> "";
+		};
+		return String.format("<li%s onclick=\"handleMenuAction('%s')\">%s</li>", cssClass, action, t("graph.menu." + action));
 	}
 
 	private String createPlayerLabelSection() {

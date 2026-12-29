@@ -87,6 +87,7 @@ which several of them have met. The page starts with it if you are not logged in
   six in **Top officers**). Clear the field to see all.
 
 **Right-click a game:** load players, open scores, show details, load archive.
+For your finished games there is also **My post-mortem**.
 
 **Right-click a player:** load active games or the whole history, archive finished games,
 open the player analysis.
@@ -163,10 +164,13 @@ analysis as a tab:
 - **Contacts** and **Messages:** who wrote to whom and when
 
 ## Post-mortem: why did the game end like this?
-Seiten: details, Games
+Seiten: details, Games, playeranalysis
 
 For **finished** games the player table in the details has the column **Post-mortem**. **view** opens
 a finished one, **create …** offers to make one.
+
+Two shorter ways: right-click one of your finished games in the **Constellations** and choose **My post-mortem**,
+or use the column **Post-mortem** next to the name of a game in the **Player analysis**.
 
 It shows turning points, what went well, what cost the game and what could be done differently next
 time, together with the comparison with winners and opponents and the lost ships and planets.

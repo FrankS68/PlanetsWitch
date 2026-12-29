@@ -13,6 +13,7 @@ import java.util.function.ToDoubleFunction;
 import java.util.stream.Collectors;
 
 import com.vaadin.flow.component.AttachEvent;
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.Html;
 import com.vaadin.flow.component.UI;
@@ -82,6 +83,17 @@ class PostmortemPanel extends VerticalLayout {
 		this.requestService = requestService;
 		this.canRequest = canRequest;
 		this.openAnalysis = openAnalysis;
+	}
+
+	/** for lists of players or games: opens the post mortem or offers to create it; empty if there is none and none may be requested */
+	static Component createButton(boolean exists, boolean canRequest, String label, Runnable open) {
+		if (!exists && !canRequest) {
+			return new Span();
+		}
+		Button button = new Button(exists ? t("gameDetails.view") : t("gameDetails.create"), event -> open.run());
+		button.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE, ButtonVariant.LUMO_SMALL);
+		button.setAriaLabel(label);
+		return button;
 	}
 
 	/** also when the user navigates and the tab comes back: show what happened meanwhile */

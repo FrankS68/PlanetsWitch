@@ -269,13 +269,8 @@ class GameDetailsPanel extends TabSheet {
 				int slot = row.stay().slot();
 				String username = row.stay().username();
 				boolean exists = analysisService.findPostmortem(Long.parseLong(gameId), slot, username).isPresent();
-				if (!exists && !canRequest) {
-					return new Span();
-				}
-				Button button = new Button(exists ? t("gameDetails.view") : t("gameDetails.create"), event -> openPostmortem.accept(slot, username));
-				button.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE, ButtonVariant.LUMO_SMALL);
-				button.setAriaLabel(t("gameDetails.postmortemOf", username));
-				return button;
+				return PostmortemPanel.createButton(exists, canRequest, t("gameDetails.postmortemOf", username),
+						() -> openPostmortem.accept(slot, username));
 			}).setHeader(t("gameDetails.postmortem")).setAutoWidth(true);
 		}
 		grid.addColumn(row -> PlayerMatrixPanel.race(row.stay() == null ? text(row.slot(), "raceid") : row.stay().raceid()))

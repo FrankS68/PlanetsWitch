@@ -30,6 +30,17 @@ class SlotOccupancyTests {
 	}
 
 	@Test
+	void lastPlayedStayOfAPlayer() {
+		SlotOccupancy first = new SlotOccupancy(6, "1", "anna", "6", 1, 9, "aufgegeben");
+		SlotOccupancy back = new SlotOccupancy(3, "1", "anna", "3", 17, 37, null);
+		SlotOccupancy lobby = new SlotOccupancy(4, "1", "anna", "4", 40, 40, "aufgegeben");
+		SlotOccupancy other = new SlotOccupancy(6, "2", "bert", "6", 10, 50, null);
+		Map<Integer, List<SlotOccupancy>> all = Map.of(6, List.of(first, other), 3, List.of(back), 4, List.of(lobby));
+		assertEquals(back, SlotOccupancy.lastOf("Anna", all).orElseThrow());
+		assertEquals(true, SlotOccupancy.lastOf("carl", all).isEmpty());
+	}
+
+	@Test
 	void threePlayersOnOneSlot() {
 		List<SlotOccupancy> stays = parse(6, null,
 				event(1, 3, 6, 1, "spin has joined the game in slot 6 as The Cyborg."),

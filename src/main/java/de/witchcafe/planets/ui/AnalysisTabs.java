@@ -224,7 +224,7 @@ public class AnalysisTabs extends TabSheet {
 	private Component createPlayerContent(PlayerAnalysis player) {
 		TabSheet sheet = new TabSheet();
 		sheet.setWidthFull();
-		sheet.add(t("tabs.overview"), new PlayerAnalysisPanel(player));
+		sheet.add(t("tabs.overview"), new PlayerAnalysisPanel(player, game -> createPostmortemButton(player.username(), game)));
 		Div deep = new Div();
 		deep.setWidthFull();
 		Tab deepTab = sheet.add(t("tabs.deep"), deep);
@@ -250,7 +250,17 @@ public class AnalysisTabs extends TabSheet {
 				() -> new GameAnalysisPanel(analysis));
 	}
 
-	private boolean canRequest() {
+	private Component createPostmortemButton(String username, PlayerAnalysis.PlayedGame game) {
+		if (game.slot() == null) {
+			return new Span();
+		}
+		return PostmortemPanel.createButton(analysisService.findPostmortem(game.gameId(), game.slot(), username).isPresent(),
+				canRequest(), t("tabs.postmortemHint", username, game.gameId()),
+				() -> openPostmortem(game.gameId(), game.slot(), username));
+	}
+
+	/** whether the user may have post mortems and the like created */
+	boolean canRequest() {
 		return requestService.mayRequest(authenticationContext.hasRole(AppRoles.ADMIN));
 	}
 
@@ -266,7 +276,7 @@ public class AnalysisTabs extends TabSheet {
 
 	/** the post mortem of one player in a finished game; the tab offers to create it if there is none */
 	public void openPostmortem(long gameId, int slot, String username) {
-		open("postmortem:" + gameId + ":" + slot + ":" + username, t("tabs.postmortem", username),
+		open("postmortem:" + gameId + ":" + slot + ":" + username, t("tabs.postmortem", username, gameId),
 				t("tabs.postmortemHint", username, gameId),
 				() -> new PostmortemPanel(gameId, slot, username, analysisService, requestService, canRequest(), this::open));
 	}

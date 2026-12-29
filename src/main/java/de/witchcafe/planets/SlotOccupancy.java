@@ -38,6 +38,13 @@ public record SlotOccupancy(int slot, String accountid, String username, String 
 		return end == null || to > from;
 	}
 
+	/** where this player played last; a player can come back, also on another slot */
+	public static Optional<SlotOccupancy> lastOf(String username, Map<Integer, List<SlotOccupancy>> occupancies) {
+		return occupancies.values().stream().flatMap(List::stream)
+				.filter(stay -> stay.played() && username.equalsIgnoreCase(stay.username()))
+				.max(Comparator.comparingInt(SlotOccupancy::to));
+	}
+
 	/** e.g. "1–9" */
 	public String turns() {
 		return from == to ? String.valueOf(from) : from + "–" + to;

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -43,6 +44,15 @@ class GameAnalysisServiceTests {
 		assertEquals(true, service.find(42, 6, "grobhammer").isEmpty());
 		assertEquals(2, service.findByGame(42).size());
 		assertEquals(2, service.findAll().size());
+	}
+
+	@Test
+	void testFindPostmortemGames(@TempDir Path dir) throws Exception {
+		Files.writeString(dir.resolve("postmortem-game42-slot6.json"), "{\"gameId\":42,\"slot\":6,\"username\":\"spin\"}");
+		Files.writeString(dir.resolve("postmortem-game43-slot1-18834.json"), "{\"gameId\":43,\"slot\":1,\"username\":\"Spin\"}");
+		Files.writeString(dir.resolve("postmortem-game44-slot2.json"), "{\"gameId\":44,\"slot\":2,\"username\":\"rend draget\"}");
+		Files.writeString(dir.resolve("game45-slot2.json"), "{\"gameId\":45,\"slot\":2,\"username\":\"spin\"}");
+		assertEquals(Set.of("42", "43"), new GameAnalysisService(dir.toString(), "python").findPostmortemGames("spin"));
 	}
 
 	@Test
