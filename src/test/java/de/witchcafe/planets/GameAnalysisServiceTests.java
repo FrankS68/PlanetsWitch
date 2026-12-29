@@ -56,6 +56,24 @@ class GameAnalysisServiceTests {
 	}
 
 	@Test
+	void testPostmortemWithAndWithoutCoalitions(@TempDir Path dir) throws Exception {
+		Files.writeString(dir.resolve("postmortem-game42-slot6.json"), """
+				{"gameId":42,"slot":6,"username":"spin","partnerships":[{"players":["a","b"],"own":false,"end":null,
+				"steps":[{"turn":18,"level":"geteilte Aufklärung"}],"attackers":["a"]}],
+				"text":{"summary":[],"developments":["d"],"opponents":[{"username":"a","text":"x"}],
+				"coalitions":{"verdict":"belegt","text":["y"]},"turningPoints":[],"strengths":[],"mistakes":[],"lessons":[]}}""");
+		Files.writeString(dir.resolve("postmortem-game43-slot6.json"), """
+				{"gameId":43,"slot":6,"username":"spin","text":{"summary":["s"],"turningPoints":[]}}""");
+		GameAnalysisService service = new GameAnalysisService(dir.toString(), "python");
+		Postmortem current = service.findPostmortem(42, 6, "spin").orElseThrow();
+		assertEquals(18, current.partnerships().get(0).steps().get(0).turn());
+		assertEquals("belegt", current.text().coalitions().verdict());
+		Postmortem older = service.findPostmortem(43, 6, "spin").orElseThrow();
+		assertEquals(null, older.partnerships());
+		assertEquals(null, older.text().coalitions());
+	}
+
+	@Test
 	void testDialogueIsNoGameAnalysis(@TempDir Path dir) throws Exception {
 		Files.writeString(dir.resolve("dialogue-game42-slot6.json"), """
 				{"gameId":42,"slot":6,"username":"spin","review":{"summary":[],"findings":[

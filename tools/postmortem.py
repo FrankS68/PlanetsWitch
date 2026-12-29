@@ -5,6 +5,8 @@ of it is stored) and writes data/analysis/postmortem-game<id>-slot<slot>.json wi
 - the outcome, alliances and eliminations (from player_analysis.py)
 - losses: every ship that left the fleet, with cause and opponent; planetChanges: planets won and lost
 - opponents: per opponent battles, ships and planets lost to and taken from them
+- partnerships: who had granted whom safe passage or more, for the player and the main opponents; the
+  opponents' own turns are read for that (tools/opponents.py), up to three opponents, so four slots in all
 - swings: the stretches with the biggest gains and losses of planets and warships
 - scores: the curves of the player, the winners and the main opponents
 - "text": the assessment by Claude (written by tools/dossier_run.py), kept when the file is rewritten
@@ -28,6 +30,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from game_analysis import analyse_slot, message_text, read_json  # noqa: E402
 from occupancy import RACES, Occupancy, slot_file  # noqa: E402
+from opponents import (RELATIONS, main_opponents, messages_between, partnerships, pressure, profile,  # noqa: E402
+                       stretch)
 from player_analysis import OUTPUT_DIR, analyse_game, api  # noqa: E402
 from player_deep_analysis import PREFETCH, TurnLoader  # noqa: E402
 
@@ -59,6 +63,7 @@ class Observer:
         self.ships, self.owners, self.last_turn = None, None, None
         self.losses, self.planet_changes, self.battles, self.kills = [], [], [], []
         self.mine_hits = Counter()
+        self.relations, self.relation_changes = {}, []
 
     def __call__(self, slot, turn):
         data = self.loader(slot, turn)
@@ -67,6 +72,7 @@ class Observer:
 
     def observe(self, turn, data):
         slot = self.slot
+        self.observe_relations(turn, data)
         if self.last_turn != turn - 1:
             # the player was away for a while: what happened meanwhile is not theirs
             self.ships, self.owners = None, None
@@ -90,7 +96,8 @@ class Observer:
                 fought[battle[own]["objectid"]] = opponent
             if not (battle["battletype"] == 1 and other == "right"):
                 met[battle[other]["objectid"]] = opponent
-            self.battles.append({"turn": turn, "opponent": opponent})
+            # planets have no hull
+            self.battles.append({"turn": turn, "opponent": opponent, "hull": hulls.get(battle[other]["hullid"], "")})
 
         mined = set()
         for message in data.get("messages", []):
@@ -135,6 +142,22 @@ class Observer:
                         "won": owner == slot, "opponent": (before if owner == slot else owner) or None})
         self.ships, self.owners = ships, owners
 
+    def observe_relations(self, turn, data):
+        """notes the changes of the diplomatic status"""
+        for relation in data.get("relations", []):
+            other = relation["playertoid"]
+            if relation["playerid"] != self.slot or other == self.slot:
+                continue
+            now = (relation["relationto"], relation["relationfrom"])
+            before = self.relations.get(other, (0, 0))
+            self.relations[other] = now
+            for index, side in enumerate(("own", "other")):
+                if now[index] != before[index]:
+                    self.relation_changes.append({
+                        "turn": turn, "slot": other, "side": side,
+                        "before": RELATIONS.get(before[index], str(before[index])),
+                        "after": RELATIONS.get(now[index], str(now[index]))})
+
 
 def swings(curve, key, minimum):
     """the biggest non-overlapping gains and losses within SWING_TURNS turns"""
@@ -154,7 +177,17 @@ def swings(curve, key, minimum):
     return sorted(found, key=lambda swing: swing["from"])
 
 
-def read_slot(game_id, slot, username, observer_type=Observer):
+def observe_slot(game_id, slot, username, occupancy, last_turn, finish_rank=None):
+    """loads all turns the player had the slot; returns the observer, the slot analysis and the turns"""
+    stays = occupancy.of_player(slot, username)
+    turns = [turn for turn in range(1, last_turn + 1) if any(stay["from"] <= turn <= stay["to"] for stay in stays)]
+    with ThreadPoolExecutor(PREFETCH) as pool:
+        observer = Observer(TurnLoader(game_id, slot, turns, pool), slot)
+        analysis = analyse_slot(observer, game_id, slot, username, turns, occupancy, finish_rank)
+    return observer, analysis, turns
+
+
+def read_slot(game_id, slot, username):
     """loads all turns the player had the slot in a finished game;
     returns the observer, the slot analysis, the game (player_analysis.py), who played, the occupancy and the turns"""
     info = api("game/loadinfo", gameid=game_id)
@@ -177,17 +210,40 @@ def read_slot(game_id, slot, username, observer_type=Observer):
     if game["slot"] != slot:
         raise ValueError("%s spielte auf Slot %s, nicht auf Slot %d" % (username, game["slot"], slot))
 
-    turns = [turn for turn in range(1, game["lastAliveTurn"] + 1) if any(stay["from"] <= turn <= stay["to"] for stay in stays)]
-    with ThreadPoolExecutor(PREFETCH) as pool:
-        observer = observer_type(TurnLoader(game_id, slot, turns, pool), slot)
-        analysis = analyse_slot(observer, game_id, slot, username, turns, occupancy, game["finishRank"])
+    observer, analysis, turns = observe_slot(game_id, slot, username, occupancy, game["lastAliveTurn"], game["finishRank"])
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     player = {"gameId": game_id, "slot": slot, "username": username, "accountId": account_id}
     return observer, analysis, game, player, occupancy, turns
 
 
+def study_opponents(observer, ranked, player, occupancy, last_turn):
+    """reads the turns of the main opponents; returns the partnerships for the file and what only Claude gets"""
+    slot, attackers = player["slot"], main_opponents(ranked)
+    seen, sources, profiles = {slot: [observer]}, [], []
+    for opponent in attackers:
+        number, name = opponent["slot"], opponent["username"]
+        if not occupancy.of_player(number, name):
+            # nobody played the slot
+            continue
+        other, analysis, turns = observe_slot(player["gameId"], number, name, occupancy, last_turn)
+        if not turns:
+            continue
+        seen.setdefault(number, []).append(other)
+        sources.append((name, analysis))
+        profiles.append(profile(opponent, other, analysis, player["username"], occupancy, Counter(
+            battle["hull"] for battle in observer.battles
+            if battle["hull"] and battle["opponent"] == number and occupancy.label(number, battle["turn"]) == name)))
+    attacks = observer.battles + [change for change in observer.planet_changes if change["opponent"] and not change["won"]]
+    race = occupancy.race(slot, last_turn)
+    return partnerships(slot, seen, occupancy, attacks), {
+        "opponentProfiles": profiles,
+        "pressure": pressure(observer.battles, observer.losses, observer.planet_changes, occupancy),
+        "opponentMessages": messages_between(sources, player["username"], RACES.index(race) if race else None,
+                                             {found["username"] for found in attackers})}
+
+
 def create(game_id, slot, username=None):
-    """computes and stores the numbers; returns the post mortem"""
+    """computes and stores the numbers; returns the post mortem, with "evidence" about the opponents that is not stored"""
     observer, analysis, game, result, occupancy, turns = read_slot(game_id, slot, username)
     game_file = file_of(result, "game")
     if not game_file.exists():
@@ -236,6 +292,7 @@ def create(game_id, slot, username=None):
 
     for item in observer.losses + observer.planet_changes:
         item["opponentName"] = occupancy.label(item["opponent"], item["turn"]) if item["opponent"] else ""
+    found_partnerships, evidence = study_opponents(observer, ranked, result, occupancy, turns[-1])
     played = [point for point in game["curve"] if turns[0] <= point["turn"] <= turns[-1]]
     result |= {
         "gameName": game["gameName"].strip(), "gameType": game["gameType"],
@@ -247,6 +304,7 @@ def create(game_id, slot, username=None):
         "alliances": game["alliances"], "deaths": game["deaths"],
         "mineHits": sum(observer.mine_hits.values()),
         "opponents": ranked, "losses": observer.losses, "planetChanges": observer.planet_changes,
+        "partnerships": found_partnerships,
         "swings": swings(played, "planets", 3) + swings(played, "capitalShips", 3),
         "scores": [dict(person(number, game["turns"]), username=occupancy.describe(number)[-1]["username"],
                         winner=is_winner(number), occupants=occupancy.describe(number), curve=curve)
@@ -256,7 +314,7 @@ def create(game_id, slot, username=None):
     if target.exists():
         result["text"] = json.loads(target.read_text(encoding="utf-8")).get("text")
     write_json(target, result)
-    return result
+    return result | {"evidence": evidence}
 
 
 def short(text):
@@ -268,10 +326,6 @@ def build_context(post):
     """what Claude needs for the assessment, condensed to stretches of ten turns"""
     analysis = read_json(file_of(post, "game"))
     first, last = max(post["turnJoined"], 1), post["lastTurn"]
-
-    def stretch(turn):
-        start = (turn - 1) // 10 * 10 + 1
-        return "Zug %d-%d" % (start, start + 9)
 
     def grouped(entries, label):
         groups = {}
@@ -286,7 +340,8 @@ def build_context(post):
         **{key: post[key] for key in (
             "gameName", "gameId", "gameType", "username", "race", "outcome", "winners", "players", "turns", "turnJoined", "occupants",
             "lastTurn", "turnsMissed", "peakPlanets", "peakPlanetsTurn", "alliances", "deaths", "mineHits", "opponents",
-            "swings")},
+            "partnerships", "swings")},
+        **post["evidence"],
         "milestones": {key: value for key, value in analysis["milestones"].items() if key != "opening"},
         "economy": [{key: value for key, value in point.items() if key != "ships"}
                     for point in analysis["economy"] if point["turn"] in sample],

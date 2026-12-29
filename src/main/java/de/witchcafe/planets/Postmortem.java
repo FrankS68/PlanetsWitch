@@ -27,6 +27,7 @@ public record Postmortem(
 		Integer peakPlanetsTurn,
 		int mineHits,
 		List<Opponent> opponents,
+		List<Partnership> partnerships,
 		List<Loss> losses,
 		List<PlanetChange> planetChanges,
 		List<Scores> scores,
@@ -34,6 +35,17 @@ public record Postmortem(
 
 	public record Opponent(int slot, String username, String race, int battles, Integer firstBattleTurn, int shipsLost,
 			int shipsDestroyed, int planetsLost, int planetsWon) {
+	}
+
+	/**
+	 * Two players who had granted each other safe passage or more; own: the analysed player was one of them,
+	 * attackers: who of the two fought the analysed player meanwhile, end: null if it lasted until the end.
+	 * The list is null in files written before 2026-12-29.
+	 */
+	public record Partnership(List<String> players, boolean own, List<Step> steps, Integer end, List<String> attackers) {
+	}
+
+	public record Step(int turn, String level) {
 	}
 
 	/** opponent and opponentName are empty if no opponent was involved */
@@ -54,8 +66,17 @@ public record Postmortem(
 	public record Point(int turn, int planets, int warships, int starbases, long military) {
 	}
 
-	public record Text(List<String> summary, List<TurningPoint> turningPoints, List<String> strengths,
-			List<String> mistakes, List<String> lessons, String written) {
+	/** developments, opponents and coalitions are null in texts written before 2026-12-29 */
+	public record Text(List<String> summary, List<String> developments, List<OpponentText> opponents, Coalitions coalitions,
+			List<TurningPoint> turningPoints, List<String> strengths, List<String> mistakes, List<String> lessons, String written) {
+	}
+
+	/** how an opponent worked */
+	public record OpponentText(String username, String text) {
+	}
+
+	/** whether others stood together against the player; verdict: belegt, wahrscheinlich or nicht erkennbar */
+	public record Coalitions(String verdict, List<String> text) {
 	}
 
 	public record TurningPoint(int turn, String title, String text) {

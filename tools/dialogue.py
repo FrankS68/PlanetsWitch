@@ -24,11 +24,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from game_analysis import read_json  # noqa: E402
 from occupancy import RACES, slot_file  # noqa: E402
 from player_analysis import OUTPUT_DIR  # noqa: E402
-from postmortem import Observer, file_of as postmortem_file_of, read_slot, write_json  # noqa: E402
+from postmortem import file_of as postmortem_file_of, read_slot, write_json  # noqa: E402
 
-# "relationto" and "relationfrom" of the turn files
-RELATIONS = {-1: "blockiert", 0: "keine", 1: "Botschafter", 2: "sichere Passage", 3: "geteilte Aufklärung",
-             4: "volle Allianz"}
 # all messages together; above it the long ones are shortened
 MAX_CHARACTERS = 120_000
 TEXT_LIMITS = (2000, 1000, 600, 400, 250, 150, 80)
@@ -40,33 +37,9 @@ def file_of(player):
                      player["accountId"], read_json)
 
 
-class DialogueObserver(Observer):
-    """notes the changes of the diplomatic status, too"""
-
-    def __init__(self, loader, slot):
-        super().__init__(loader, slot)
-        self.relations, self.relation_changes = {}, []
-
-    def observe(self, turn, data):
-        super().observe(turn, data)
-        for relation in data.get("relations", []):
-            other = relation["playertoid"]
-            if relation["playerid"] != self.slot or other == self.slot:
-                continue
-            now = (relation["relationto"], relation["relationfrom"])
-            before = self.relations.get(other, (0, 0))
-            self.relations[other] = now
-            for index, side in enumerate(("own", "other")):
-                if now[index] != before[index]:
-                    self.relation_changes.append({
-                        "turn": turn, "slot": other, "side": side,
-                        "before": RELATIONS.get(before[index], str(before[index])),
-                        "after": RELATIONS.get(now[index], str(now[index]))})
-
-
 def create(game_id, slot, username=None):
     """computes and stores the numbers and the messages; returns the dialogue file's content"""
-    observer, analysis, game, player, occupancy, turns = read_slot(game_id, slot, username, DialogueObserver)
+    observer, analysis, game, player, occupancy, turns = read_slot(game_id, slot, username)
     write_json(postmortem_file_of(player, "game"), analysis)
 
     def race(number, turn):

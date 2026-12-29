@@ -174,7 +174,11 @@ ein fertiges, **erstellen …** bietet an, eines anzulegen.
 Zwei kürzere Wege: in den **Konstellationen** ein eigenes beendetes Spiel rechts anklicken und **Mein Post-mortem**
 wählen, oder in der **Spieleranalyse** die Spalte **Post-mortem** neben dem Namen des Spiels benutzen.
 
-Es zeigt Wendepunkte, was gut lief, was das Spiel gekostet hat und was man beim nächsten Mal anders machen
+Es beschreibt, welche Entwicklungen zum Ergebnis führten, wie die Hauptgegner arbeiteten und ob es eine Koalition
+gegen den Spieler gab. Dafür werden auch die Züge und Nachrichten der Hauptgegner gelesen, die nach Spielende offen
+sind. Ältere Post-mortems haben diese Teile erst nach **Neu erstellen**.
+
+Es zeigt außerdem Wendepunkte, was gut lief, was das Spiel gekostet hat und was man beim nächsten Mal anders machen
 kann, dazu den Vergleich mit Siegern und Gegnern und die verlorenen Schiffe und Planeten.
 
 Post-mortems, Dossiers und die Bewertung von Dialogen dauern ein paar Minuten. Fehlt der Knopf dafür, dürfen

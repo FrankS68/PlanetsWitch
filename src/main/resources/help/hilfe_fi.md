@@ -173,7 +173,11 @@ valmiin, **luo …** tarjoaa mahdollisuuden tehdä sellaisen.
 Kaksi lyhyempää tietä: napsauta **Konstellaatioissa** omaa päättynyttä peliä hiiren oikealla painikkeella ja valitse
 **Oma post mortem**, tai käytä **Pelaaja-analyysissä** pelin nimen vieressä olevaa saraketta **Post mortem**.
 
-Se näyttää käännekohdat, mikä meni hyvin, mikä maksoi pelin ja mitä voisi ensi kerralla tehdä toisin,
+Se kuvaa, mitkä kehityskulut johtivat tulokseen, miten päävastustajat toimivat ja oliko pelaajaa vastaan liittouma.
+Sitä varten luetaan myös päävastustajien vuorot ja viestit, jotka ovat avoimia pelin päätyttyä. Vanhemmat post mortemit
+saavat nämä osat vasta painikkeella **Luo uudelleen**.
+
+Se näyttää myös käännekohdat, mikä meni hyvin, mikä maksoi pelin ja mitä voisi ensi kerralla tehdä toisin,
 sekä vertailun voittajiin ja vastustajiin ja menetetyt alukset ja planeetat.
 
 Post mortemit, pelaajakansiot ja dialogien arviointi kestävät muutaman minuutin. Jos painike puuttuu, vain

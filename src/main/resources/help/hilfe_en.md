@@ -172,7 +172,11 @@ a finished one, **create …** offers to make one.
 Two shorter ways: right-click one of your finished games in the **Constellations** and choose **My post-mortem**,
 or use the column **Post-mortem** next to the name of a game in the **Player analysis**.
 
-It shows turning points, what went well, what cost the game and what could be done differently next
+It describes which developments led to the result, how the main opponents worked and whether there was a coalition
+against the player. For this it also reads the turns and messages of the main opponents, which are open once a game has
+finished. Older post-mortems only get these parts after **Create again**.
+
+It also shows turning points, what went well, what cost the game and what could be done differently next
 time, together with the comparison with winners and opponents and the lost ships and planets.
 
 Post-mortems, dossiers and the review of dialogues take a few minutes. If the button for it is missing, only

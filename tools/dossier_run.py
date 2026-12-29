@@ -56,8 +56,15 @@ SCHEMA = {
 PARAGRAPHS = {"type": "array", "items": {"type": "string"}}
 POSTMORTEM_SCHEMA = {
     "type": "object", "additionalProperties": False,
-    "required": ["summary", "turningPoints", "strengths", "mistakes", "lessons"],
+    "required": ["summary", "developments", "opponents", "coalitions", "turningPoints", "strengths", "mistakes", "lessons"],
     "properties": {
+        "developments": PARAGRAPHS,
+        "opponents": {"type": "array", "items": {
+            "type": "object", "additionalProperties": False, "required": ["username", "text"],
+            "properties": {"username": {"type": "string"}, "text": {"type": "string"}}}},
+        "coalitions": {
+            "type": "object", "additionalProperties": False, "required": ["verdict", "text"],
+            "properties": {"verdict": {"type": "string", "enum": ["belegt", "wahrscheinlich", "nicht erkennbar"]}, "text": PARAGRAPHS}},
         "summary": PARAGRAPHS, "strengths": PARAGRAPHS, "mistakes": PARAGRAPHS, "lessons": PARAGRAPHS,
         "turningPoints": {"type": "array", "items": {
             "type": "object", "additionalProperties": False, "required": ["turn", "title", "text"],
