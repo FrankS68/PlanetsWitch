@@ -24,6 +24,10 @@ Auf dem Handy liegt das Menü hinter dem Knopf oben links. Die Analysen verdecke
 Die **Sprache** wählst du unten im Menü. Beim Umschalten lädt die Seite neu und offene Tabs schließen sich.
 Die Texte von Aletheia gibt es nur auf Deutsch.
 
+Meldest du dich mit Discord oder einem anderen Anbieter an, kannst du unten im Menü deinen
+**Planets-Account verbinden**. Dafür schreibst du einen Code kurz in die Beschreibung deines Profils bei
+planets.nu; dein Passwort brauchst du nicht. Danach gibt es auch für dich **Meine Spiele** und **Mein Post-mortem**.
+
 ## Top Officers
 Seiten: "", topofficers
 
@@ -79,7 +83,7 @@ und deine Spiele der letzten zwölf Monate. Fehlende lädt die App dabei von pla
 
 Oben in der Auswahl der Suchen findest du auch **Top Officers**: die ersten drei jeder Rasse und die Spiele,
 in denen sich mehrere von ihnen getroffen haben. Damit beginnt die Seite, wenn du nicht mit einem
-planets.nu-Konto angemeldet bist.
+planets.nu-Konto angemeldet bist und auch keines verbunden hast.
 
 - **Gelbe** Spiele sind beendet, **grüne** nicht. Top Officers sind lila Dreiecke.
 - Die **Linie** vom Spieler zu einem beendeten Spiel zeigt, wie es für ihn ausging: **gold** gewonnen,
@@ -205,7 +209,7 @@ eintragen und **Frage hinzufügen**: Aletheia beantwortet sie bei ihren nächste
 ## Benutzer, Anmeldung und Wünsche einrichten (nur Admins)
 Seiten: admin
 
-- **Benutzer:** neue Konten freischalten, Rolle ändern, sperren
+- **Benutzer:** neue Konten freischalten, Rolle ändern, sperren, Discord-Anmeldungen einem Planets-Account zuordnen
 - **Anmeldung:** Zugangsdaten für Discord und andere Anbieter eintragen
 - **Wünsche (Vikunja):** Adresse, Projekt und API-Token von Vikunja eintragen, dann wird aus jedem Wunsch eine
   Aufgabe. Ohne Vikunja stehen die Wünsche nur unter **Meine Wünsche**. Von dort lassen sie sich später

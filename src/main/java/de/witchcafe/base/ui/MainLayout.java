@@ -32,6 +32,9 @@ import com.vaadin.flow.server.menu.MenuConfiguration;
 import com.vaadin.flow.server.menu.MenuEntry;
 import com.vaadin.flow.spring.security.AuthenticationContext;
 
+import de.witchcafe.account.PlayerLink;
+import de.witchcafe.account.PlayerLinkDialog;
+import de.witchcafe.account.PlayerLinkService;
 import de.witchcafe.auth.AppUserInfo;
 import de.witchcafe.auth.CurrentUser;
 import de.witchcafe.feedback.WishDialog;
@@ -63,12 +66,14 @@ public final class MainLayout extends AppLayout implements BeforeEnterObserver, 
     private boolean showAnalyses;
 
     MainLayout(AnalysisTabs analysisTabs, CurrentUser currentUser, AuthenticationContext authenticationContext,
-            WishService wishService) {
+            WishService wishService, PlayerLinkService playerLinkService) {
         this.analysisTabs = analysisTabs;
         setPrimarySection(Section.DRAWER);
         addToDrawer(createHeader(), new Scroller(createSideNav()));
         currentUser.get().ifPresent(user -> addToDrawer(createHelpButtons(user, wishService)));
         addToDrawer(createLanguageSelect());
+        currentUser.get().map(user -> user.getUserId().toString()).filter(PlayerLinkService::canLink)
+                .ifPresent(userId -> addToDrawer(createPlayerLink(userId, playerLinkService)));
         currentUser.get().ifPresent(user -> addToDrawer(createUserFooter(user, authenticationContext)));
         addToNavbar(new DrawerToggle(), createNavbarTitle(), analysesButton);
         split.addClassName("analysis-split");
@@ -199,6 +204,22 @@ public final class MainLayout extends AppLayout implements BeforeEnterObserver, 
         });
 
         var row = new Div(language);
+        // inline: the Lumo utility classes are not loaded in this app
+        row.getStyle().set("padding", "var(--lumo-space-s) var(--lumo-space-m) 0");
+        return row;
+    }
+
+    /** the planets.nu account of a login with another provider, or the offer to link one */
+    private Div createPlayerLink(String userId, PlayerLinkService links) {
+        String text = links.find(userId).map(PlayerLink::getPlayerName).map(name -> t("link.menuLinked", name))
+                .orElseGet(() -> t("link.title"));
+        var button = new Button(text, VaadinIcon.LINK.create(), e -> {
+            closeOverlay();
+            new PlayerLinkDialog(links, userId).open();
+        });
+        button.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+
+        var row = new Div(button);
         // inline: the Lumo utility classes are not loaded in this app
         row.getStyle().set("padding", "var(--lumo-space-s) var(--lumo-space-m) 0");
         return row;

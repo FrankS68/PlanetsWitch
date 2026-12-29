@@ -53,6 +53,9 @@ import de.witchcafe.planets.GraphDataService.GraphData;
 import de.witchcafe.planets.GraphDataService.GraphQueryException;
 import de.witchcafe.planets.RecentGamesService;
 import com.vaadin.flow.spring.security.AuthenticationContext;
+import de.witchcafe.account.OwnPlayerService;
+import de.witchcafe.account.PlayerLinkDialog;
+import de.witchcafe.account.PlayerLinkService;
 import de.witchcafe.auth.AppRoles;
 import de.witchcafe.auth.CurrentUser;
 import de.witchcafe.planets.SavedSearch;
@@ -97,9 +100,6 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
 	/** "Meine Spiele" shows the user's games created in the last twelve months */
 	static final int MY_GAMES_MONTHS = 12;
 
-	/** user ids of planets.nu accounts start with this; other logins (Discord) name no player */
-	private static final String PLANETS_USER = "planets:";
-
 	private final GraphFilter filter = new GraphFilter(Condition.all());
 	private GraphFilterDialog filterDialog;
 	private final ComboBox<SavedSearch> savedSearches = new ComboBox<>();
@@ -137,7 +137,9 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
     		GraphDataService graphDataService,
     		GamesService gamesService,
     		GameArchiveService gameArchiveService,
-    		GameWinnersService gameWinnersService) {
+    		GameWinnersService gameWinnersService,
+    		OwnPlayerService ownPlayerService,
+    		PlayerLinkService playerLinkService) {
         this.savedSearchService = savedSearchService;
         this.user = new SavedSearchService.User(currentUser.require().getUserId().toString(),
         		authenticationContext.hasRole(AppRoles.ADMIN));
@@ -149,8 +151,7 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
         this.gamesService = gamesService;
         this.gameArchiveService = gameArchiveService;
         this.gameWinnersService = gameWinnersService;
-        this.ownName = user.id().startsWith(PLANETS_USER)
-        		? recentGamesService.exactName(user.id().substring(PLANETS_USER.length())).orElse(null) : null;
+        this.ownName = ownPlayerService.nameOf(user.id()).orElse(null);
         this.myGames = ownName == null ? null : new SavedSearch(t("graph.myGames"), user.id(), false);
         this.topOfficers = new SavedSearch(t("graph.topOfficers"), user.id(), false);
         setSizeFull();
@@ -189,7 +190,8 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
         		ViewToolbar.group(
         				new Button(t("graph.filter"), new Icon(VaadinIcon.FILTER), e -> getFilterDialog().open()),
         				savedSearches,
-        				gamesSince)));
+        				gamesSince,
+        				createLinkButton(playerLinkService))));
 
         Div viz = new Div();
         viz.setId("viz");
@@ -200,6 +202,15 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
         add(new Html(createContextMenuDiv()));
     }
     
+    /** offers "Meine Spiele" to users whose login names no player */
+    private Button createLinkButton(PlayerLinkService playerLinkService) {
+        Button link = new Button(t("link.title"), new Icon(VaadinIcon.LINK),
+        		e -> new PlayerLinkDialog(playerLinkService, user.id()).open());
+        link.setTooltipText(t("link.graphHint"));
+        link.setVisible(ownName == null && PlayerLinkService.canLink(user.id()));
+        return link;
+    }
+
     /** without them the calendar would be English in every language */
     private static DatePicker.DatePickerI18n createDatePickerTexts() {
         DateFormatSymbols symbols = DateFormatSymbols.getInstance(Texts.locale());
