@@ -53,15 +53,11 @@ class GameListView extends Main implements TranslatedTitle, BeforeEnterObserver 
     GameListView(GamesService gamesService, AnalysisTabs analysisTabs) {
         this.gamesService = gamesService;
 
-        gameGrid = new Grid<>(Game.class);
+        gameGrid = new Grid<>(Game.class, false);
+        // named one by one, so that a new property of Game does not become a column
+        gameGrid.setColumns("datecreated", "name", "statusname", "turn");
         List.of("datecreated", "name", "statusname", "turn")
         		.forEach(key -> gameGrid.getColumnByKey(key).setHeader(t("gameList." + key)));
-        gameGrid.getColumnByKey("events").setVisible(false);
-        gameGrid.getColumnByKey("scores").setVisible(false);
-        gameGrid.getColumnByKey("scoresLoaded").setVisible(false);
-        gameGrid.getColumnByKey("detailsLoaded").setVisible(false);
-        gameGrid.getColumnByKey("archiveLoaded").setVisible(false);
-        gameGrid.getColumnByKey("gameId").setVisible(false);
         gameGrid.getColumnByKey("turn").setWidth("10%");
         gameGrid.getColumnByKey("datecreated").setWidth("20%");
         SerializableFunction<Game, String> nameToolTip = new SerializableFunction<Game, String>(){
@@ -97,18 +93,6 @@ class GameListView extends Main implements TranslatedTitle, BeforeEnterObserver 
         };
 		gameGrid.getColumnByKey("turn").setComparator(turnComparator );
         dataProvider = new ListDataProvider<>(new ArrayList());
-        
-        gameGrid.setColumnOrder(
-        		gameGrid.getColumnByKey("datecreated"), 
-        		gameGrid.getColumnByKey("name"), 
-        		gameGrid.getColumnByKey("statusname"), 
-        		gameGrid.getColumnByKey("turn"),
-        		gameGrid.getColumnByKey("events"),
-        		gameGrid.getColumnByKey("gameId"),
-        		gameGrid.getColumnByKey("scores"),
-        		gameGrid.getColumnByKey("scoresLoaded"),
-        		gameGrid.getColumnByKey("detailsLoaded"),
-        		gameGrid.getColumnByKey("archiveLoaded"));
 
         gameGrid.setDataProvider(dataProvider);
         // gameGrid.addColumn(Game::getName).setHeader("Name").setFlexGrow(30).setWidth("0px");
