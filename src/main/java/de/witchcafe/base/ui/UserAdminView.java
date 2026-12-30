@@ -6,6 +6,7 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.Route;
 
+import de.witchcafe.account.PlanetsLoginSwitch;
 import de.witchcafe.account.PlayerLinkPanel;
 import de.witchcafe.account.PlayerLinkService;
 import de.witchcafe.auth.AppRoles;
@@ -19,9 +20,12 @@ import jakarta.annotation.security.RolesAllowed;
 @RolesAllowed(AppRoles.ADMIN)
 public class UserAdminView extends VerticalLayout implements TranslatedTitle {
 
-	public UserAdminView(UserManagementService userManagementService, PlayerLinkService playerLinkService) {
+	public UserAdminView(UserManagementService userManagementService, PlayerLinkService playerLinkService,
+			PlanetsLoginSwitch planetsLogin) {
 		setSizeFull();
-		add(new UserAdminPanel(userManagementService, Texts.locale()).withPlanetsAdmission(),
+		UserAdminPanel users = new UserAdminPanel(userManagementService, Texts.locale());
+		// admitting a planets.nu name makes no sense while nobody can log in with it
+		add(planetsLogin.isOn() ? users.withPlanetsAdmission() : users,
 				new PlayerLinkPanel(userManagementService, playerLinkService));
 	}
 }
