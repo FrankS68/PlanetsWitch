@@ -10,7 +10,7 @@ Stand: 2026-12-27, Branch main
 - Alle gemergten Branches und Worktrees sind am 27.12. gelöscht, lokal und auf GitHub.
 ## Entscheidungen
 - Login über witch-auth, Graph-Abfragen nur auf dem Server: ADR 0006 und 0007.
-- Agentinnen laufen nur auf Spiekeroog und bearbeiten Aufträge von IONOS mit; dort starten sie nur Admins, siehe docs/ionos.md, „Abgleich mit Spiekeroog“.
+- Agentinnen laufen nur auf Spiekeroog und bearbeiten Aufträge von IONOS mit, siehe docs/ionos.md, „Abgleich mit Spiekeroog“; wer Aufträge starten darf, steht in ADR 0010.
 - Wünsche werden zuerst in der App gespeichert und gehen auch ohne Vikunja nicht verloren; Admins schicken sie später nach.
 - Regeln zur Slot-Besetzung stehen doppelt in `tools/occupancy.py` und `SlotOccupancy.java`: immer beide ändern, siehe docs/operations.md.
 - Dossiers, Post-mortems und Dialog-Bewertungen schreibt nur `tools/dossier_run.py`, siehe docs/operations.md.

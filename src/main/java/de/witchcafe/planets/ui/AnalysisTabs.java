@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.IntConsumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import com.vaadin.flow.component.Component;
@@ -28,7 +29,9 @@ import com.vaadin.flow.spring.annotation.SpringComponent;
 import com.vaadin.flow.spring.annotation.UIScope;
 import com.vaadin.flow.spring.security.AuthenticationContext;
 
+import de.witchcafe.account.PostmortemGrantService;
 import de.witchcafe.auth.AppRoles;
+import de.witchcafe.auth.CurrentUser;
 import de.witchcafe.planets.GameAnalysis;
 import de.witchcafe.planets.DeepQuestionService;
 import de.witchcafe.planets.DossierRequestService;
@@ -60,16 +63,20 @@ public class AnalysisTabs extends TabSheet {
 	private final GamesService gamesService;
 	private final PlayerMatrixService matrixService;
 	private final AuthenticationContext authenticationContext;
+	private final PostmortemGrantService postmortemGrants;
+	private final CurrentUser currentUser;
 
 	AnalysisTabs(GameAnalysisService analysisService, DeepQuestionService questionService,
 			DossierRequestService requestService, GamesService gamesService, PlayerMatrixService matrixService,
-			AuthenticationContext authenticationContext) {
+			AuthenticationContext authenticationContext, PostmortemGrantService postmortemGrants, CurrentUser currentUser) {
 		this.analysisService = analysisService;
 		this.questionService = questionService;
 		this.requestService = requestService;
 		this.gamesService = gamesService;
 		this.matrixService = matrixService;
 		this.authenticationContext = authenticationContext;
+		this.postmortemGrants = postmortemGrants;
+		this.currentUser = currentUser;
 		setSizeFull();
 	}
 
@@ -222,20 +229,22 @@ public class AnalysisTabs extends TabSheet {
 	 * and the messages per game with the review of contradictions
 	 */
 	private Component createPlayerContent(PlayerAnalysis player) {
+		boolean canRequestPostmortem = requestablePostmortems().test(player.username());
 		TabSheet sheet = new TabSheet();
 		sheet.setWidthFull();
-		sheet.add(t("tabs.overview"), new PlayerAnalysisPanel(player, game -> createPostmortemButton(player.username(), game)));
+		sheet.add(t("tabs.overview"), new PlayerAnalysisPanel(player,
+				game -> createPostmortemButton(player.username(), game, canRequestPostmortem)));
 		Div deep = new Div();
 		deep.setWidthFull();
 		Tab deepTab = sheet.add(t("tabs.deep"), deep);
 		deepTab.setTooltipText(t("tabs.deepHint"));
-		DialoguePanel dialogues = new DialoguePanel(player.username(), analysisService, requestService, canRequest());
+		DialoguePanel dialogues = new DialoguePanel(player.username(), analysisService, requestService, isAdmin());
 		Tab dialoguesTab = sheet.add(t("tabs.dialogues"), dialogues);
 		dialoguesTab.setTooltipText(t("tabs.dialoguesHint"));
 		sheet.addSelectedChangeListener(event -> {
 			if (event.getSelectedTab() == deepTab && deep.getChildren().findAny().isEmpty()) {
 				deep.add(new PlayerDeepAnalysisPanel(player.username(), analysisService, questionService, requestService,
-						authenticationContext.hasRole(AppRoles.ADMIN), this::open));
+						isAdmin(), this::open));
 			}
 			else if (event.getSelectedTab() == dialoguesTab) {
 				dialogues.refresh();
@@ -250,18 +259,27 @@ public class AnalysisTabs extends TabSheet {
 				() -> new GameAnalysisPanel(analysis));
 	}
 
-	private Component createPostmortemButton(String username, PlayerAnalysis.PlayedGame game) {
+	private Component createPostmortemButton(String username, PlayerAnalysis.PlayedGame game, boolean canRequest) {
 		if (game.slot() == null) {
 			return new Span();
 		}
 		return PostmortemPanel.createButton(analysisService.findPostmortem(game.gameId(), game.slot(), username).isPresent(),
-				canRequest(), t("tabs.postmortemHint", username, game.gameId()),
+				canRequest, t("tabs.postmortemHint", username, game.gameId()),
 				() -> openPostmortem(game.gameId(), game.slot(), username));
 	}
 
-	/** whether the user may have post mortems and the like created */
-	boolean canRequest() {
-		return requestService.mayRequest(authenticationContext.hasRole(AppRoles.ADMIN));
+	/** the players whose post mortems the user may have created */
+	Predicate<String> requestablePostmortems() {
+		return postmortemGrants.requestablePlayers(userId(), isAdmin());
+	}
+
+	/** only admins may have dossiers and reviews of messages created */
+	private boolean isAdmin() {
+		return authenticationContext.hasRole(AppRoles.ADMIN);
+	}
+
+	private String userId() {
+		return currentUser.require().getUserId().toString();
 	}
 
 	/** the details of any game, with links to its analyses if there are some */
@@ -270,7 +288,7 @@ public class AnalysisTabs extends TabSheet {
 				name == null ? "" : name, gameId),
 				() -> new GameDetailsPanel(gameId, gamesService, analysisService, matrixService, this::openGame,
 						this::open, (slot, username) -> openPostmortem(Long.parseLong(gameId), slot, username),
-						canRequest(),
+						requestablePostmortems(),
 						this::createPlayerButton, this::createAllPlayersButton));
 	}
 
@@ -278,7 +296,9 @@ public class AnalysisTabs extends TabSheet {
 	public void openPostmortem(long gameId, int slot, String username) {
 		open("postmortem:" + gameId + ":" + slot + ":" + username, t("tabs.postmortem", username, gameId),
 				t("tabs.postmortemHint", username, gameId),
-				() -> new PostmortemPanel(gameId, slot, username, analysisService, requestService, canRequest(), this::open));
+				() -> new PostmortemPanel(gameId, slot, username, analysisService, requestService,
+						requestablePostmortems().test(username),
+						() -> postmortemGrants.request(userId(), isAdmin(), gameId, slot, username), this::open));
 	}
 
 	/** selects the tab if it is already open, otherwise adds it */

@@ -101,8 +101,8 @@ Crontab von `claudine` auf Spiekeroog:
 * * * * * cd $HOME/planetswitch && python3 -I tools/ionos_sync.py >> $HOME/agenten/logs/ionos-sync.log 2>&1
 ```
 
-Aufträge anlegen dürfen auf IONOS nur Admins (`PLANETSWITCH_DOSSIER_REQUESTS_ADMIN_ONLY` in
-`docker-compose.ionos.yml`), denn jeder Lauf kostet Tokens.
+Wer Aufträge anlegen darf, ist auf allen Servern gleich geregelt, siehe ADR 0010. Die Freischaltungen selbst
+stehen wie die Benutzer auf jedem Server getrennt.
 
 Der Zugang besteht aus zwei Schlüsseln auf Spiekeroog (`~/.ssh/ionos_analysis`, `~/.ssh/ionos_requests`, Hosts
 `ionos-analysis` und `ionos-requests` in `~/.ssh/config`). In `~/.ssh/authorized_keys` auf IONOS sind sie auf `rsync`

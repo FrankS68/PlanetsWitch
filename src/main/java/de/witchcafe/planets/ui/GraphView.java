@@ -459,7 +459,7 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
 
     /**
      * The context menu offers the post mortem for these games: the user's finished ones. Who may not have
-     * any created (on the public server) only gets it where there is one.
+     * any created only gets it where there is one.
      */
     private void pushOwnFinishedGames() {
         if (ownName == null) {
@@ -468,7 +468,7 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
         Collection<String> games = neo4jClient.query("""
                 MATCH (:Player {name: $name})-[:playedIn]->(g:Game {statusname: 'Finished'}) RETURN DISTINCT g.gameId""")
                 .bind(ownName).to("name").fetchAs(String.class).all();
-        if (!analysisTabs.canRequest()) {
+        if (!analysisTabs.requestablePostmortems().test(ownName)) {
             Set<String> existing = analysisService.findPostmortemGames(ownName);
             games = games.stream().filter(existing::contains).toList();
         }
