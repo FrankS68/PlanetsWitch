@@ -119,7 +119,7 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 				new Span(t("deep.asOf", games.size(), deep.generated())), createRunButton(t("deep.reload")));
 		header.setAlignItems(FlexComponent.Alignment.BASELINE);
 		add(header);
-		if (requestService.mayRequest(admin)) {
+		if (admin) {
 			add(createRequestRow(deep));
 		}
 

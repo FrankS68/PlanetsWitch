@@ -19,7 +19,8 @@ import com.google.gson.annotations.SerializedName;
 /**
  * Asks for a run on one player dossier, one post mortem or one review of messages. The app cannot start Claude itself (it runs in a container),
  * so it files a request in data/dossier-requests; tools/dossier_run.py on the host works it off and
- * writes the state back into the same file.
+ * writes the state back into the same file. Runs cost Claude tokens: the views offer them only to admins,
+ * post mortems also to admitted users, see PostmortemGrantService.
  */
 @Service
 public class DossierRequestService {
@@ -40,21 +41,10 @@ public class DossierRequestService {
 	private static final String DIALOGUE = "dialogue";
 
 	private final Path directory;
-	private final boolean adminOnly;
 	private final Gson gson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
-	DossierRequestService(@Value("${planetswitch.dossier-requests-dir:data/dossier-requests}") String directory,
-			@Value("${planetswitch.dossier-requests-admin-only:false}") boolean adminOnly) {
+	DossierRequestService(@Value("${planetswitch.dossier-requests-dir:data/dossier-requests}") String directory) {
 		this.directory = Path.of(directory);
-		this.adminOnly = adminOnly;
-	}
-
-	/**
-	 * whether a user may start runs: they cost Claude tokens, so on the public server only admins get
-	 * the buttons. The views leave them out for all others.
-	 */
-	public boolean mayRequest(boolean admin) {
-		return admin || !adminOnly;
 	}
 
 	private Path file(String username) {
