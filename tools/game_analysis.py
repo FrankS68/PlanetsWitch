@@ -179,8 +179,10 @@ def analyse_slot(load, game_id, slot, username, turns, occupancy, finish_rank):
                 continue
             outgoing = me_name.lower() in message.get("headline", "").lower()
             other = message["target"] if message["ownerid"] == slot else message["ownerid"]
-            if other == slot or (message["ownerid"] != slot and not outgoing):
-                # ownerid is the recipient: the latter were written by the predecessor in the turn of the change
+            # type 17: ownerid is the recipient, type 0: ownerid is the sender
+            received = message["ownerid"] == slot or (mtype == 0 and message["target"] == slot)
+            if other == slot or not (received or outgoing):
+                # the latter were written by the predecessor in the turn of the change
                 continue
             entry = contact(other, message["turn"])
             entry["sent" if outgoing else "received"] += 1
