@@ -10,7 +10,8 @@ of it is stored) and writes data/analysis/postmortem-game<id>-slot<slot>.json wi
 - swings: the stretches with the biggest gains and losses of planets and warships
 - scores: the curves of the player, the winners and the main opponents
 - "text": the assessment by Claude (written by tools/dossier_run.py), kept when the file is rewritten
-It also writes the game analysis (game<id>-slot<slot>.json) if there is none yet.
+It also writes the game analysis (game<id>-slot<slot>.json) if there is none yet or if it has no trades yet.
+Trades and Victory Score come from there too (tools/ship_trades.py, tools/victory_score.py).
 Slots can change hands (tools/occupancy.py): the post mortem covers the turns of one player, and
 opponents are the players who had the other slot in that turn.
 
@@ -34,6 +35,8 @@ from opponents import (RELATIONS, main_opponents, messages_between, partnerships
                        stretch)
 from player_analysis import OUTPUT_DIR, analyse_game, api  # noqa: E402
 from player_deep_analysis import PREFETCH, TurnLoader  # noqa: E402
+from ship_trades import by_partner  # noqa: E402
+from victory_score import victory_score  # noqa: E402
 
 FINISHED = 3
 BATTLE_MESSAGE, MINE_MESSAGE = 6, 16
@@ -211,6 +214,7 @@ def read_slot(game_id, slot, username):
         raise ValueError("%s spielte auf Slot %s, nicht auf Slot %d" % (username, game["slot"], slot))
 
     observer, analysis, turns = observe_slot(game_id, slot, username, occupancy, game["lastAliveTurn"], game["finishRank"])
+    analysis["victory"] = victory_score(info, api("game/loadscores", gameid=game_id)["scores"], occupancy)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     player = {"gameId": game_id, "slot": slot, "username": username, "accountId": account_id}
     return observer, analysis, game, player, occupancy, turns
@@ -246,7 +250,7 @@ def create(game_id, slot, username=None):
     """computes and stores the numbers; returns the post mortem, with "evidence" about the opponents that is not stored"""
     observer, analysis, game, result, occupancy, turns = read_slot(game_id, slot, username)
     game_file = file_of(result, "game")
-    if not game_file.exists():
+    if not game_file.exists() or "trades" not in read_json(game_file):
         write_json(game_file, analysis)
 
     def person(number, turn):
@@ -290,6 +294,11 @@ def create(game_id, slot, username=None):
                 "turn": score["turn"], "planets": score["planets"], "warships": score["capitalships"],
                 "starbases": score["starbases"], "military": score["militaryscore"]})
 
+    # the messages of the turn tell whether a ship that changed hands was given away or captured
+    handed = {(trade["turn"], trade["shipId"]): trade["kind"] for trade in analysis["trades"] if trade["direction"] == "out"}
+    for loss in observer.losses:
+        if loss["cause"] == "abgegeben oder gekapert":
+            loss["cause"] = handed.get((loss["turn"], loss["shipId"]), loss["cause"])
     for item in observer.losses + observer.planet_changes:
         item["opponentName"] = occupancy.label(item["opponent"], item["turn"]) if item["opponent"] else ""
     found_partnerships, evidence = study_opponents(observer, ranked, result, occupancy, turns[-1])
@@ -322,6 +331,16 @@ def short(text):
     return text if len(text) <= TEXT_LIMIT else text[:TEXT_LIMIT] + " …"
 
 
+def victory_context(victory, last):
+    """points and titles; nothing in games with another win condition"""
+    if not victory:
+        return {}
+    return {"victoryScore": {
+        **{key: victory[key] for key in ("needed", "neededTwo", "pointsPerTitle", "titles")},
+        "players": [dict(player, curve=[point for point in player["curve"] if point["turn"] % 10 == 0 or point["turn"] == last])
+                    for player in victory["players"]]}}
+
+
 def build_context(post):
     """what Claude needs for the assessment, condensed to stretches of ten turns"""
     analysis = read_json(file_of(post, "game"))
@@ -342,6 +361,8 @@ def build_context(post):
             "lastTurn", "turnsMissed", "peakPlanets", "peakPlanetsTurn", "alliances", "deaths", "mineHits", "opponents",
             "partnerships", "swings")},
         **post["evidence"],
+        "shipsHandedOver": by_partner(analysis["trades"]),
+        **victory_context(analysis["victory"], last),
         "milestones": {key: value for key, value in analysis["milestones"].items() if key != "opening"},
         "economy": [{key: value for key, value in point.items() if key != "ships"}
                     for point in analysis["economy"] if point["turn"] in sample],

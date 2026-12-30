@@ -167,6 +167,8 @@ välilehteen:
 - **Talous:** kaivokset, tehtaat, planeetat, raha ja mineraalit vuoroittain
 - **Teknologia:** milloin mitäkin tähtitukikohtaa parannettiin
 - **Alukset:** mitä rakennettiin ja millä varustuksella
+- **Aluskauppa:** kuka luovutti mitä aluksia kenelle, haluttaessa myös kaapatut
+- **Voittopisteet** (vain Victory Score -peleissä): kaikkien pisteet ja kenellä mikin titteli oli milloin
 - **Yhteydet** ja **Viestit:** kuka kirjoitti kenelle ja milloin
 
 ## Post mortem: miksi peli päättyi näin?

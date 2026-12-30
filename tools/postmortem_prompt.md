@@ -13,6 +13,14 @@ Dazu kommt, was erst nach Spielende sichtbar ist, weil auch die Züge der Gegner
   (`own` = der Spieler selbst gehörte dazu, `attackers` = wer von beiden währenddessen gegen den Spieler kämpfte).
 - `opponentMessages`: was die Gegner einander und Dritten schrieben (`about` = der Spieler oder dessen Rasse ist
   vielleicht genannt; Spitznamen der Rassen können auch jemand anderen meinen).
+- `shipsHandedOver` (auch in `opponentProfiles`): je Partner die Schiffe, die absichtlich übergeben wurden
+  (`given` = abgegeben, `received` = erhalten). Beides mit demselben Partner war meist ein Tausch, einseitige Abgaben
+  waren Hilfe oder Bezahlung; was davon, weiß man nur aus Nachrichten. Gekaperte Schiffe stehen hier nicht.
+- `victoryScore` (nur in Victory-Score-Spielen): Hier siegt man mit Punkten: `needed` allein, `neededTwo` als Zweierteam,
+  5 Züge gehalten. Punkte gibt es je Planet, Sternenbasis und Planet mit 1 Million Kolonisten, dazu `pointsPerTitle`
+  für jeden gehaltenen Titel (`titles`, wer von Zug bis Zug): Tech Accumulator = Schiffe fremder Rassen (gekapert oder
+  getauscht), Biggest Stockpile = Produktionspunkte, Widest Reach = je eingenommene Planeten, Greatest Warrior =
+  zerstörte Tonnage, Happy Beings = Zufriedenheit. Werte dann aus, was Titel und Titelwechsel bewirkten.
 
 Liefere:
 - `summary`: 2–3 Absätze: Wie verlief das Spiel, und was gab den Ausschlag?
@@ -43,7 +51,7 @@ Regeln:
 - Deutsch, sachlich und direkt, mit Zahlen und Zügen. Kein Lob ohne Beleg, keine Häme.
 - Stütze dich nur auf die Daten. Trenne Beobachtung und Vermutung („vermutlich“). Absichten
   nenne nur, wenn eine Nachricht sie ausspricht; die Daten zeigen auch nicht alles, was der Spieler sehen konnte.
-- „abgegeben oder gekapert“ und „ohne Kampf verschwunden“ sind ungeklärt: Letzteres kann auch
+- „übergeben“ heißt absichtlich abgegeben, „gekapert“ vom Gegner genommen. „abgegeben oder gekapert“ und „ohne Kampf verschwunden“ sind ungeklärt: Letzteres kann auch
   Recycling, Kolonisieren oder ein Unfall sein. Behaupte dort keine Ursache.
 - Bei „kein Gegner sichtbar“ gewonnene Planeten waren meist unbewohnt, verlorene können auch
   verhungert oder aufgegeben sein.
