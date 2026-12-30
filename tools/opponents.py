@@ -112,9 +112,21 @@ def profile(opponent, observer, analysis, player, occupancy, hulls_met):
         "shipsTakenOver": dict(captured.most_common(5)),
         "shipsHandedOver": by_partner(analysis["trades"]),
         "shipsLost": len(observer.losses),
+        "messages": message_counts(analysis["messages"], player),
         "shipsUsedAgainstPlayer": dict(hulls_met.most_common(5)),
         "fronts": dict(sorted(fronts.items(), key=lambda item: -(item[1]["battles"] + item[1]["planetsTaken"]))[:6]),
     }
+
+
+def message_counts(messages, player):
+    """how many messages an opponent exchanged; messages_between passes on only a part of those with others"""
+    counts = {key: {"sent": 0, "received": 0} for key in ("withPlayer", "withOthers")}
+    for message in messages:
+        if message["text"].strip():
+            # recipients of a received message is its sender
+            who = "withPlayer" if player in message["recipients"] else "withOthers"
+            counts[who]["sent" if message["direction"] == "out" else "received"] += 1
+    return counts
 
 
 def messages_between(sources, player, race_id, attackers):

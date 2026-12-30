@@ -12,7 +12,10 @@ Dazu kommt, was erst nach Spielende sichtbar ist, weil auch die Züge der Gegner
 - `partnerships`: gegenseitig gewährte sichere Passage, geteilte Aufklärung oder volle Allianz, mit Beginn und Ende
   (`own` = der Spieler selbst gehörte dazu, `attackers` = wer von beiden währenddessen gegen den Spieler kämpfte).
 - `opponentMessages`: was die Gegner einander und Dritten schrieben (`about` = der Spieler oder dessen Rasse ist
-  vielleicht genannt; Spitznamen der Rassen können auch jemand anderen meinen).
+  vielleicht genannt; Spitznamen der Rassen können auch jemand anderen meinen). Das ist nur eine Auswahl: Nachrichten,
+  die den Spieler oder dessen Rasse nennen, und solche zwischen zwei Hauptgegnern. Wie viele es insgesamt gab, steht je
+  Gegner in `opponentProfiles` unter `messages`: `withPlayer` mit dem Spieler, `withOthers` mit allen anderen
+  (`sent` = vom Gegner geschrieben, `received` = an den Gegner).
 - `shipsHandedOver` (auch in `opponentProfiles`): je Partner die Schiffe, die absichtlich übergeben wurden
   (`given` = abgegeben, `received` = erhalten). Beides mit demselben Partner war meist ein Tausch, einseitige Abgaben
   waren Hilfe oder Bezahlung; was davon, weiß man nur aus Nachrichten. Gekaperte Schiffe stehen hier nicht.
@@ -57,6 +60,9 @@ Regeln:
   verhungert oder aufgegeben sein.
 - Der Spieler kannte die Züge, Partnerschaften und Nachrichten der Gegner nicht. Mach unter `mistakes` keinen Vorwurf
   aus etwas, das nur dort steht. Gib Nachrichten der Gegner knapp in eigenen Worten mit Zug wieder.
+- Schreib nur dann, ein Gegner habe keine Nachrichten geschrieben oder es lägen keine vor, wenn `withPlayer` und
+  `withOthers` nur Nullen enthalten. Fehlt ein Gegner in der Auswahl, obwohl es Nachrichten gab, dann schreib „In den Nachrichten
+  von … mit anderen Spielern kommt … nicht vor“ oder lass es weg. Dass du nur eine Auswahl kennst, erwähne nie.
 - Weniger Nachrichten heißt nicht, dass es keine Absprachen gab; es kann andere Wege geben.
 - Schreib über alle Spieler, auch die Gegner, mit Benutzernamen. Verwende für sie nie „er“,
   „sie“, „ihm“, „ihr“ oder „sein“, sondern wiederhole den Namen oder stelle den Satz um. Wer laut Ausgang überlebte, ist nicht
