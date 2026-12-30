@@ -186,9 +186,9 @@ finished. Older post-mortems only get these parts after **Create again**.
 It also shows turning points, what went well, what cost the game and what could be done differently next
 time, together with the comparison with winners and opponents and the lost ships and planets.
 
-Post-mortems, dossiers and the review of dialogues take a few minutes. Only admins start dossiers and
-reviews. You can have post-mortems of your own finished games created yourself, one per day, once an admin has
-allowed it for you. If you log in with Discord, your planets account has to be linked, too.
+Post-mortems, dossiers and the review of dialogues take a few minutes. They use an AI and
+cost money, so an admin allows them for single users. After that you can have one of these analyses created per day,
+for any player. If the button is missing, it is not allowed for you yet.
 
 ## This is annoying: sending wishes
 Seiten: wuensche
@@ -212,7 +212,7 @@ in the field at the top and choose **Add question**: Aletheia answers it in her 
 Seiten: admin
 
 - **Users:** admit new accounts (only waiting ones are shown at first, the others with the checkboxes “Active” and “Blocked”), change the role, block, assign a planets account to Discord logins,
-  allow single users post-mortems of their own games
+  allow single users AI analyses
 - **Login:** enter the credentials for Discord and other providers, switch the login with Planets.nu off
   and on. Switching it off needs an admin who can still log in with another provider
 - **Wishes (Vikunja):** enter address, project and API token of Vikunja, then every wish becomes a

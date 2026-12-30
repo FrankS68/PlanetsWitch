@@ -468,7 +468,7 @@ public class GraphView extends VerticalLayout implements TranslatedTitle, Before
         Collection<String> games = neo4jClient.query("""
                 MATCH (:Player {name: $name})-[:playedIn]->(g:Game {statusname: 'Finished'}) RETURN DISTINCT g.gameId""")
                 .bind(ownName).to("name").fetchAs(String.class).all();
-        if (!analysisTabs.requestablePostmortems().test(ownName)) {
+        if (!analysisTabs.canRequest()) {
             Set<String> existing = analysisService.findPostmortemGames(ownName);
             games = games.stream().filter(existing::contains).toList();
         }

@@ -34,6 +34,8 @@ import com.vaadin.flow.shared.Registration;
 import de.witchcafe.base.ui.component.NarrowScreen;
 import de.witchcafe.planets.DeepQuestion;
 import de.witchcafe.planets.DeepQuestionService;
+import de.witchcafe.account.AiGrantService;
+import de.witchcafe.i18n.TextException;
 import de.witchcafe.planets.DossierRequestService;
 import de.witchcafe.planets.DossierRequestService.Request;
 import de.witchcafe.planets.GameAnalysis;
@@ -55,6 +57,7 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 	private final GameAnalysisService service;
 	private final DeepQuestionService questionService;
 	private final DossierRequestService requestService;
+	private final AiGrantService.Access access;
 	private final boolean admin;
 	private final Consumer<GameAnalysis> openGame;
 	/** ends the waiting for the open request, if there is one */
@@ -62,11 +65,12 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 
 	/** openGame opens a game analysis (e.g. as another tab), may be null */
 	PlayerDeepAnalysisPanel(String username, GameAnalysisService service, DeepQuestionService questionService,
-			DossierRequestService requestService, boolean admin, Consumer<GameAnalysis> openGame) {
+			DossierRequestService requestService, AiGrantService.Access access, boolean admin, Consumer<GameAnalysis> openGame) {
 		this.username = username;
 		this.service = service;
 		this.questionService = questionService;
 		this.requestService = requestService;
+		this.access = access;
 		this.admin = admin;
 		this.openGame = openGame;
 		setPadding(false);
@@ -119,7 +123,7 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 				new Span(t("deep.asOf", games.size(), deep.generated())), createRunButton(t("deep.reload")));
 		header.setAlignItems(FlexComponent.Alignment.BASELINE);
 		add(header);
-		if (admin) {
+		if (access.mayRequest()) {
 			add(createRequestRow(deep));
 		}
 
@@ -164,9 +168,12 @@ class PlayerDeepAnalysisPanel extends VerticalLayout {
 		showState.run();
 		start.addClickListener(event -> {
 			try {
-				requestService.request(username, !pending);
+				access.requestDossier(username, !pending);
 				showState.run();
 				waitForRequest(showState);
+			}
+			catch (TextException exc) {
+				Notification.show(exc.getMessage(), 8000, Notification.Position.MIDDLE);
 			}
 			catch (IOException exc) {
 				Notification.show(t("common.requestNotSaved", exc.getMessage()), 8000, Notification.Position.MIDDLE);

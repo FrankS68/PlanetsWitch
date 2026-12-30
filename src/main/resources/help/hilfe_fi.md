@@ -187,9 +187,9 @@ saavat nämä osat vasta painikkeella **Luo uudelleen**.
 Se näyttää myös käännekohdat, mikä meni hyvin, mikä maksoi pelin ja mitä voisi ensi kerralla tehdä toisin,
 sekä vertailun voittajiin ja vastustajiin ja menetetyt alukset ja planeetat.
 
-Post mortemit, pelaajakansiot ja dialogien arviointi kestävät muutaman minuutin. Vain ylläpitäjät
-käynnistävät pelaajakansiot ja arvioinnit. Voit itse luoda post mortemeja omista päättyneistä peleistäsi, yhden
-päivässä, kun ylläpitäjä on sallinut sen sinulle. Jos kirjaudut Discordilla, myös planets-tilisi on oltava yhdistetty.
+Post mortemit, pelaajakansiot ja dialogien arviointi kestävät muutaman minuutin. Ne käyttävät
+tekoälyä ja maksavat rahaa, joten ylläpitäjä sallii ne yksittäisille käyttäjille. Sen jälkeen voit luoda yhden
+tällaisen analyysin päivässä kenestä tahansa pelaajasta. Jos painike puuttuu, sitä ei ole vielä sallittu sinulle.
 
 ## Tämä on tyhmää: toiveiden lähettäminen
 Seiten: wuensche
@@ -213,7 +213,7 @@ kysymys ylhäällä olevaan kenttään ja valitse **Lisää kysymys**: Aletheia 
 Seiten: admin
 
 - **Käyttäjät:** hyväksy uudet tilit (aluksi näkyvät vain odottavat, muut valintaruuduilla ”Aktiivinen” ja ”Estetty”), vaihda rooli, estä, liitä planets-tili Discord-kirjautumiseen,
-  salli yksittäisille käyttäjille post mortemit omista peleistään
+  salli yksittäisille käyttäjille tekoälyanalyysit
 - **Kirjautuminen:** anna Discordin ja muiden palvelujen tunnistetiedot, poista Planets.nu-kirjautuminen
   käytöstä tai ota se käyttöön. Poistaminen vaatii ylläpitäjän, joka voi vielä kirjautua toisella palvelulla
 - **Toiveet (Vikunja):** anna Vikunjan osoite, projekti ja API-tunniste, niin jokaisesta toiveesta tulee

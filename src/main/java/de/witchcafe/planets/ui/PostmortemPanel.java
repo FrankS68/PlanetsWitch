@@ -36,6 +36,7 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.select.Select;
 import com.vaadin.flow.shared.Registration;
 
+import de.witchcafe.account.AiGrantService;
 import de.witchcafe.i18n.TextException;
 import de.witchcafe.planets.DossierRequestService;
 import de.witchcafe.planets.DossierRequestService.Request;
@@ -71,27 +72,21 @@ class PostmortemPanel extends VerticalLayout {
 	private final String username;
 	private final GameAnalysisService service;
 	private final DossierRequestService requestService;
+	private final AiGrantService.Access access;
 	private final boolean canRequest;
-	private final PostmortemRequest postmortemRequest;
 	private final Consumer<GameAnalysis> openAnalysis;
 	/** ends the waiting for the open request, if there is one */
 	private Runnable waiting;
 
-	/** files the request for this post mortem */
-	interface PostmortemRequest {
-		void file() throws IOException;
-	}
-
 	PostmortemPanel(long gameId, int slot, String username, GameAnalysisService service,
-			DossierRequestService requestService, boolean canRequest,
-			PostmortemRequest postmortemRequest, Consumer<GameAnalysis> openAnalysis) {
+			DossierRequestService requestService, AiGrantService.Access access, Consumer<GameAnalysis> openAnalysis) {
 		this.gameId = gameId;
 		this.slot = slot;
 		this.username = username;
 		this.service = service;
 		this.requestService = requestService;
-		this.canRequest = canRequest;
-		this.postmortemRequest = postmortemRequest;
+		this.access = access;
+		this.canRequest = access.mayRequest();
 		this.openAnalysis = openAnalysis;
 	}
 
@@ -149,7 +144,7 @@ class PostmortemPanel extends VerticalLayout {
 		showState.run();
 		start.addClickListener(event -> {
 			try {
-				postmortemRequest.file();
+				access.requestPostmortem(gameId, slot, username);
 				showState.run();
 				waitForRequest(showState);
 			}

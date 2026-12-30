@@ -8,10 +8,11 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** An admin allowed this login to have post mortems of its own games created, see {@link PostmortemGrantService}. */
+/** An admin allowed this login to have AI analyses created, see {@link AiGrantService}. */
 @Entity
+// the name from when it was only about post mortems, kept because the servers have this table
 @Table(name = "postmortem_grant")
-public class PostmortemGrant {
+public class AiGrant {
 
     /** the login, e.g. discord:1234 or planets:lomize */
     @Id
@@ -25,10 +26,10 @@ public class PostmortemGrant {
     @Column(name = "last_request_day")
     private LocalDate lastRequestDay;
 
-    protected PostmortemGrant() {
+    protected AiGrant() {
     }
 
-    PostmortemGrant(String userId, Instant grantedAt) {
+    AiGrant(String userId, Instant grantedAt) {
         this.userId = userId;
         this.grantedAt = grantedAt;
     }
