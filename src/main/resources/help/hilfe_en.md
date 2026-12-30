@@ -166,6 +166,8 @@ analysis as a tab:
 - **Economy:** mines, factories, planets, money and minerals per turn
 - **Tech:** when which starbase was upgraded
 - **Ships:** what was built and with which equipment
+- **Ship trades:** who handed over which ships to whom, on request with the captured ones
+- **Victory points** (only in Victory Score games): points of all players and who held which title when
 - **Contacts** and **Messages:** who wrote to whom and when
 
 ## Post-mortem: why did the game end like this?

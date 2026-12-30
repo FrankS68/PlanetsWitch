@@ -167,6 +167,8 @@ Analyse als Tab:
 - **Wirtschaft:** Minen, Fabriken, Planeten, Geld und Mineralien je Zug
 - **Tech:** wann welche Starbase aufgerüstet wurde
 - **Schiffe:** was gebaut wurde und mit welcher Ausrüstung
+- **Schiffshandel:** wer wem welche Schiffe übergeben hat, auf Wunsch auch die gekaperten
+- **Siegpunkte** (nur in Victory-Score-Spielen): Punkte aller Spieler und wer wann welchen Titel hatte
 - **Kontakte** und **Nachrichten:** wer wann mit wem geschrieben hat
 
 ## Post-mortem: warum ging das Spiel so aus?

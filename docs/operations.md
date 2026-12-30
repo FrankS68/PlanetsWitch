@@ -89,6 +89,11 @@ nicht kennen.
 ssh spiekeroog 'cd ~/planetswitch && python3 -I tools/dossier_run.py dialogue <spiel-id> <slot> [spieler]'
 ```
 
+**Schiffshandel und Victory Score:** Spielanalysen enthalten seit dem 30.12.2026 `trades` (`tools/ship_trades.py`:
+übergebene und gekaperte Schiffe je Partner) und `victory` (`tools/victory_score.py`: Punkte und Titel). Ältere Dateien
+zeigen dort einen Hinweis; neu schreiben sie `game_analysis.py --force` (mit Archiv), `player_deep_analysis.py --force`
+sowie jedes neue Post-mortem und jede Dialog-Bewertung.
+
 **Wer spielte wann?** Ein Slot kann nacheinander mehrere Spieler haben. `tools/occupancy.py` und
 `SlotOccupancy.java` lesen das nach denselben Regeln aus den Ereignissen von `game/loadinfo` (Änderungen immer in
 beiden). Dateien weiterer Spieler desselben Slots enden auf die Account-ID: `game<spiel>-slot<slot>-<account>.json`.

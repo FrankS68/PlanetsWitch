@@ -5,6 +5,8 @@ data/analysis/game<gameid>-slot<slot>.json with
 - economy: per turn planets, clans, mines, factories, defense, money, minerals, ships
 - tech: tech level changes of the own starbases
 - builds: every ship that appeared in the player's fleet, with its equipment
+- trades: ships handed over or captured, with the other player (tools/ship_trades.py)
+- victory: points and titles of all players in a Victory Score game (tools/victory_score.py), else null
 - contacts / messages: the player's diplomacy and messages with the other players; a slot whose
   player changed appears once per player (tools/occupancy.py)
 - milestones: a few key figures of the opening
@@ -24,9 +26,11 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from occupancy import Occupancy, slot_file  # noqa: E402
+from occupancy import RACES, Occupancy, slot_file  # noqa: E402
 from player_analysis import api  # noqa: E402
+from ship_trades import changes_of_owner  # noqa: E402
 from topofficer_changes import neo4j_password, query  # noqa: E402
+from victory_score import victory_score  # noqa: E402
 
 TURN_FILE = re.compile(r"player(\d+)-turn(\d+)\.trn")
 # message types of planets.nu (see "messagetype" in the turn files)
@@ -61,7 +65,8 @@ def analyse_slot(load, game_id, slot, username, turns, occupancy, finish_rank):
     """load(slot, turn) returns the turn data ("rst"), from an archive or from the API;
     turns are those in which username played the slot"""
     me_name = username
-    economy, tech, builds, messages = [], [], [], []
+    economy, tech, builds, trades, messages = [], [], [], [], []
+    ships_before, turn_before = {}, None
     contacts = {}
     known_ships, last_tech, seen_messages = set(), {}, set()
     game_name = None
@@ -95,7 +100,10 @@ def analyse_slot(load, game_id, slot, username, turns, occupancy, finish_rank):
         def total(key):
             return sum(max(p.get(key) or 0, 0) for p in planets)
 
-        warships = [s for s in ships if s["beams"] or s["torps"] or s["bays"] or hulls.get(s["hullid"], {}).get("beams")]
+        def is_warship(ship):
+            return bool(ship["beams"] or ship["torps"] or ship["bays"] or hulls.get(ship["hullid"], {}).get("beams"))
+
+        warships = [s for s in ships if is_warship(s)]
         economy.append({
             "turn": turn, "planets": len(planets), "clans": total("clans"), "mines": total("mines"),
             "factories": total("factories"), "defense": total("defense"),
@@ -113,6 +121,30 @@ def analyse_slot(load, game_id, slot, username, turns, occupancy, finish_rank):
                              "hull": levels[0], "engine": levels[1], "beam": levels[2], "torpedo": levels[3]})
                 last_tech[base["id"]] = levels
 
+        seen = {s["id"]: s for s in data["ships"]}
+        received = set()
+        if turn_before == turn - 1:
+            reports = [(message.get("headline") or "", message_text(message.get("body")))
+                       for message in data.get("messages", []) if message["turn"] == turn]
+            fought = {battle[side]["objectid"] for battle in data.get("vcrs", []) if battle["turn"] == turn
+                      # battletype 1: the right side is a planet
+                      for side in (("left",) if battle["battletype"] == 1 else ("left", "right"))}
+            for change in changes_of_owner(slot, ships_before, seen, reports, fought):
+                ship, other = change["ship"], change["slot"]
+                if other is None and change["username"]:
+                    other = next((number for number in occupancy.stays
+                                  if occupancy.label(number, turn).lower() == change["username"].lower()), None)
+                race = occupancy.race(other, turn) if other else ""
+                if change["direction"] == "in":
+                    received.add(ship["id"])
+                trades.append({
+                    "turn": turn, "shipId": ship["id"], "name": ship["name"],
+                    "hull": hulls.get(ship["hullid"], {}).get("name", "?"), "engine": engines.get(ship["engineid"], ""),
+                    "warship": is_warship(ship), "direction": change["direction"], "kind": change["kind"],
+                    "slot": other or 0, "username": occupancy.label(other, turn) if other else change["username"] or "?",
+                    "race": "%s (%d)" % (race, RACES.index(race)) if race else "?"})
+        ships_before, turn_before = seen, turn
+
         for ship in ships:
             if ship["id"] in known_ships:
                 continue
@@ -125,7 +157,8 @@ def analyse_slot(load, game_id, slot, username, turns, occupancy, finish_rank):
                 "launchers": ship["torps"], "torpedo": torpedos.get(ship["torpedoid"], "") if ship["torps"] else "",
                 "bays": ship["bays"], "warship": ship in warships,
                 # ships appearing away from a starbase were captured or given, not built
-                "origin": "start" if turn == 1 else ("gebaut" if (ship["x"], ship["y"]) in starbase_positions else "übernommen")})
+                "origin": "start" if turn == 1 else (
+                    "gebaut" if (ship["x"], ship["y"]) in starbase_positions and ship["id"] not in received else "übernommen")})
 
         for message in data.get("mymessages", []):
             if message["id"] in seen_messages or message["turn"] < turns[0]:
@@ -181,7 +214,7 @@ def analyse_slot(load, game_id, slot, username, turns, occupancy, finish_rank):
         "gameId": game_id, "gameName": game_name, "slot": slot, "username": me_name,
         "race": occupancy.race(slot, turns[-1]), "turns": max(turns),
         "finishRank": finish_rank, "generated": datetime.now().isoformat(timespec="seconds"),
-        "milestones": milestones, "economy": economy, "tech": tech, "builds": builds,
+        "milestones": milestones, "economy": economy, "tech": tech, "builds": builds, "trades": trades,
         "contacts": sorted(contacts.values(), key=lambda c: c["slot"]), "messages": messages,
     }
 
@@ -213,6 +246,7 @@ def main():
                     slot_turns.setdefault(int(match.group(1)), set()).add(int(match.group(2)))
             info = api("game/loadinfo", gameid=game_id)
             occupancy = Occupancy(info, api)
+            victory = victory_score(info, api("game/loadscores", gameid=game_id)["scores"], occupancy)
             ranks = {player["id"]: player.get("finishrank") for player in info["players"]}
             players = {(stay["slot"], stay["username"], stay["accountId"]) for stay in occupancy.all_played()
                        if stay["slot"] in slot_turns
@@ -229,6 +263,7 @@ def main():
                 # the rank belongs to whoever had the slot at the end
                 rank = ranks.get(slot) if stays[-1] is occupancy.played(slot)[-1] else None
                 result = analyse_slot(lambda s, t: load_turn(archive, s, t), game_id, slot, username, turns, occupancy, rank)
+                result["victory"] = victory
                 target.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
                 written.append({"file": str(target), "game": game_id, "slot": slot, "username": username})
     print(json.dumps({"written": written, "officerSlotsFound": len(written)}, ensure_ascii=False, indent=1))

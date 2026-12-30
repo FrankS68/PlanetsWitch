@@ -95,6 +95,10 @@ class GameAnalysisPanel extends VerticalLayout {
 		tabs.add(t("gameAnalysis.economy"), createEconomyTab(analysis));
 		tabs.add(t("gameAnalysis.tech"), createTechGrid(analysis.tech()));
 		tabs.add(t("gameAnalysis.ships"), createShipsTab(analysis.builds()));
+		tabs.add(t("shipTrades.tab"), new ShipTradesTab(analysis.trades()));
+		if (analysis.victory() != null) {
+			tabs.add(t("victory.tab"), new VictoryScoreTab(analysis.victory(), analysis.slot()));
+		}
 		tabs.add(t("gameAnalysis.contacts"), createContactGrid(analysis.contacts()));
 		tabs.add(t("gameAnalysis.messages"), createMessagesTab(analysis));
 		add(tabs);

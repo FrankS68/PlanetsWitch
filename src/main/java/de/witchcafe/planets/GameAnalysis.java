@@ -21,7 +21,40 @@ public record GameAnalysis(
 		List<TechChange> tech,
 		List<ShipBuild> builds,
 		List<Contact> contacts,
-		List<Message> messages) {
+		List<Message> messages,
+		List<ShipTrade> trades,
+		VictoryScore victory) {
+
+	/**
+	 * A ship that changed hands between the analysed player and another one. direction is "in" or "out", kind is
+	 * "übergeben" (given away on purpose) or "gekapert". The list is null in files written before 2026-12-30.
+	 */
+	public record ShipTrade(int turn, int shipId, String name, String hull, String engine, boolean warship,
+			String direction, String kind, int slot, String username, String race) {
+
+		public boolean given() {
+			return "übergeben".equals(kind);
+		}
+
+		public boolean incoming() {
+			return "in".equals(direction);
+		}
+	}
+
+	/** null if the game has another win condition; needed: points to win alone, neededTwo: as a team of two */
+	public record VictoryScore(int needed, int neededTwo, int pointsPerTitle, List<VictoryPlayer> players, List<TitleSpan> titles) {
+	}
+
+	/** points at the end; the name is the last player of the slot */
+	public record VictoryPlayer(int slot, String username, String race, int points, int peakPoints, int peakTurn, List<PointsTurn> curve) {
+	}
+
+	public record PointsTurn(int turn, int points) {
+	}
+
+	/** who held a title in the turns from to to */
+	public record TitleSpan(String title, int slot, String username, String race, int from, int to) {
+	}
 
 	public record Milestones(
 			Integer firstWarshipTurn,

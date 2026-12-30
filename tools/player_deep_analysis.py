@@ -33,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from game_analysis import analyse_slot, read_json  # noqa: E402
 from occupancy import Occupancy, slot_file  # noqa: E402
 from player_analysis import OUTPUT_DIR, api  # noqa: E402
+from victory_score import victory_score  # noqa: E402
 
 PREFETCH = 4
 # words that point to plans, deals and strategy in a message (English and German)
@@ -157,10 +158,12 @@ def analyse_game(game, username, account_id, pool, force):
     target = slot_file(OUTPUT_DIR, "game", game["gameId"], game["slot"], username, account_id, read_json)
     if target.exists() and not force:
         return json.loads(target.read_text(encoding="utf-8"))
-    occupancy = Occupancy(api("game/loadinfo", gameid=game["gameId"]), api)
+    info = api("game/loadinfo", gameid=game["gameId"])
+    occupancy = Occupancy(info, api)
     turns = list(range(max(game["turnJoined"], 1), game["lastAliveTurn"] + 1))
     loader = TurnLoader(game["gameId"], game["slot"], turns, pool)
     analysis = analyse_slot(loader, game["gameId"], game["slot"], username, turns, occupancy, game["finishRank"])
+    analysis["victory"] = victory_score(info, api("game/loadscores", gameid=game["gameId"])["scores"], occupancy)
     target.write_text(json.dumps(analysis, ensure_ascii=False, indent=1), encoding="utf-8")
     return analysis
 

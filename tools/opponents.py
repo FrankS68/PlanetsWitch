@@ -7,6 +7,8 @@ their fleets, their other fronts and their messages.
 import re
 from collections import Counter
 
+from ship_trades import by_partner
+
 # "relationto" and "relationfrom" of the turn files
 RELATIONS = {-1: "blockiert", 0: "keine", 1: "Botschafter", 2: "sichere Passage", 3: "geteilte Aufklärung",
              4: "volle Allianz"}
@@ -108,6 +110,7 @@ def profile(opponent, observer, analysis, player, occupancy, hulls_met):
         "warshipsBuilt": dict(Counter(build["hull"] for build in built if build["warship"]).most_common(6)),
         "freightersBuilt": sum(1 for build in built if not build["warship"]),
         "shipsTakenOver": dict(captured.most_common(5)),
+        "shipsHandedOver": by_partner(analysis["trades"]),
         "shipsLost": len(observer.losses),
         "shipsUsedAgainstPlayer": dict(hulls_met.most_common(5)),
         "fronts": dict(sorted(fronts.items(), key=lambda item: -(item[1]["battles"] + item[1]["planetsTaken"]))[:6]),
