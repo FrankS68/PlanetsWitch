@@ -210,7 +210,8 @@ eintragen und **Frage hinzufügen**: Aletheia beantwortet sie bei ihren nächste
 Seiten: admin
 
 - **Benutzer:** neue Konten freischalten, Rolle ändern, sperren, Discord-Anmeldungen einem Planets-Account zuordnen
-- **Anmeldung:** Zugangsdaten für Discord und andere Anbieter eintragen
+- **Anmeldung:** Zugangsdaten für Discord und andere Anbieter eintragen, die Anmeldung mit Planets.nu aus- und
+  einschalten. Ausschalten geht nur, wenn sich noch ein Admin über einen anderen Anbieter anmelden kann
 - **Wünsche (Vikunja):** Adresse, Projekt und API-Token von Vikunja eintragen, dann wird aus jedem Wunsch eine
   Aufgabe. Ohne Vikunja stehen die Wünsche nur unter **Meine Wünsche**. Von dort lassen sie sich später
   nachschicken.

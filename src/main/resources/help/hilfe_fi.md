@@ -210,7 +210,8 @@ kysymys ylhäällä olevaan kenttään ja valitse **Lisää kysymys**: Aletheia 
 Seiten: admin
 
 - **Käyttäjät:** hyväksy uudet tilit, vaihda rooli, estä, liitä planets-tili Discord-kirjautumiseen
-- **Kirjautuminen:** anna Discordin ja muiden palvelujen tunnistetiedot
+- **Kirjautuminen:** anna Discordin ja muiden palvelujen tunnistetiedot, poista Planets.nu-kirjautuminen
+  käytöstä tai ota se käyttöön. Poistaminen vaatii ylläpitäjän, joka voi vielä kirjautua toisella palvelulla
 - **Toiveet (Vikunja):** anna Vikunjan osoite, projekti ja API-tunniste, niin jokaisesta toiveesta tulee
   tehtävä. Ilman Vikunjaa toiveet näkyvät vain kohdassa **Omat toiveet**. Sieltä ne voi lähettää
   myöhemmin.

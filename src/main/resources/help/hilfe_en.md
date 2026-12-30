@@ -209,7 +209,8 @@ in the field at the top and choose **Add question**: Aletheia answers it in her 
 Seiten: admin
 
 - **Users:** admit new accounts, change the role, block, assign a planets account to Discord logins
-- **Login:** enter the credentials for Discord and other providers
+- **Login:** enter the credentials for Discord and other providers, switch the login with Planets.nu off
+  and on. Switching it off needs an admin who can still log in with another provider
 - **Wishes (Vikunja):** enter address, project and API token of Vikunja, then every wish becomes a
   task. Without Vikunja the wishes are only listed under **My Wishes**. From there they can be sent
   later.
