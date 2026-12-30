@@ -211,7 +211,7 @@ kysymys ylhäällä olevaan kenttään ja valitse **Lisää kysymys**: Aletheia 
 ## Käyttäjien, kirjautumisen ja toiveiden asetukset (vain ylläpitäjille)
 Seiten: admin
 
-- **Käyttäjät:** hyväksy uudet tilit, vaihda rooli, estä, liitä planets-tili Discord-kirjautumiseen
+- **Käyttäjät:** hyväksy uudet tilit (aluksi näkyvät vain odottavat, muut valintaruuduilla ”Aktiivinen” ja ”Estetty”), vaihda rooli, estä, liitä planets-tili Discord-kirjautumiseen
 - **Kirjautuminen:** anna Discordin ja muiden palvelujen tunnistetiedot, poista Planets.nu-kirjautuminen
   käytöstä tai ota se käyttöön. Poistaminen vaatii ylläpitäjän, joka voi vielä kirjautua toisella palvelulla
 - **Toiveet (Vikunja):** anna Vikunjan osoite, projekti ja API-tunniste, niin jokaisesta toiveesta tulee

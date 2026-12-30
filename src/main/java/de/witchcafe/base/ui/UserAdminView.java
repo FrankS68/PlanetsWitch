@@ -23,7 +23,7 @@ public class UserAdminView extends VerticalLayout implements TranslatedTitle {
 	public UserAdminView(UserManagementService userManagementService, PlayerLinkService playerLinkService,
 			PlanetsLoginSwitch planetsLogin) {
 		setSizeFull();
-		UserAdminPanel users = new UserAdminPanel(userManagementService, Texts.locale());
+		UserAdminPanel users = new UserAdminPanel(userManagementService, Texts.locale()).withStatusFilter();
 		// admitting a planets.nu name makes no sense while nobody can log in with it
 		add(planetsLogin.isOn() ? users.withPlanetsAdmission() : users,
 				new PlayerLinkPanel(userManagementService, playerLinkService));
