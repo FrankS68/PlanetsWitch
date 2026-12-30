@@ -211,7 +211,7 @@ eintragen und **Frage hinzufügen**: Aletheia beantwortet sie bei ihren nächste
 ## Benutzer, Anmeldung und Wünsche einrichten (nur Admins)
 Seiten: admin
 
-- **Benutzer:** neue Konten freischalten, Rolle ändern, sperren, Discord-Anmeldungen einem Planets-Account zuordnen
+- **Benutzer:** neue Konten freischalten (zu sehen sind zuerst nur die wartenden, die anderen über die Kästchen „Aktiv“ und „Geblockt“), Rolle ändern, sperren, Discord-Anmeldungen einem Planets-Account zuordnen
 - **Anmeldung:** Zugangsdaten für Discord und andere Anbieter eintragen, die Anmeldung mit Planets.nu aus- und
   einschalten. Ausschalten geht nur, wenn sich noch ein Admin über einen anderen Anbieter anmelden kann
 - **Wünsche (Vikunja):** Adresse, Projekt und API-Token von Vikunja eintragen, dann wird aus jedem Wunsch eine
