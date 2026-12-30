@@ -187,10 +187,9 @@ sind. Ältere Post-mortems haben diese Teile erst nach **Neu erstellen**.
 Es zeigt außerdem Wendepunkte, was gut lief, was das Spiel gekostet hat und was man beim nächsten Mal anders machen
 kann, dazu den Vergleich mit Siegern und Gegnern und die verlorenen Schiffe und Planeten.
 
-Post-mortems, Dossiers und die Bewertung von Dialogen dauern ein paar Minuten. Dossiers und Bewertungen
-starten nur Admins. Post-mortems deiner eigenen beendeten Spiele kannst du selbst erstellen lassen, eines pro Tag,
-sobald dich ein Admin dafür freigeschaltet hat. Mit Discord angemeldet, musst du dazu auch deinen Planets-Account
-verbunden haben.
+Post-mortems, Dossiers und die Bewertung von Dialogen dauern ein paar Minuten. Sie nutzen
+eine KI und kosten Geld, deshalb schaltet ein Admin Benutzer dafür frei. Danach kannst du für jeden Spieler
+eine dieser Analysen pro Tag erstellen lassen. Fehlt der Knopf, bist du noch nicht freigeschaltet.
 
 ## Das ist doof: Wünsche abschicken
 Seiten: wuensche
@@ -214,7 +213,7 @@ eintragen und **Frage hinzufügen**: Aletheia beantwortet sie bei ihren nächste
 Seiten: admin
 
 - **Benutzer:** neue Konten freischalten (zu sehen sind zuerst nur die wartenden, die anderen über die Kästchen „Aktiv“ und „Geblockt“), Rolle ändern, sperren, Discord-Anmeldungen einem Planets-Account zuordnen,
-  einzelne Benutzer für Post-mortems ihrer eigenen Spiele freischalten
+  einzelne Benutzer für KI-Analysen freischalten
 - **Anmeldung:** Zugangsdaten für Discord und andere Anbieter eintragen, die Anmeldung mit Planets.nu aus- und
   einschalten. Ausschalten geht nur, wenn sich noch ein Admin über einen anderen Anbieter anmelden kann
 - **Wünsche (Vikunja):** Adresse, Projekt und API-Token von Vikunja eintragen, dann wird aus jedem Wunsch eine

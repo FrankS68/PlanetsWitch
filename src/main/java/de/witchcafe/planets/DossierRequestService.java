@@ -19,8 +19,8 @@ import com.google.gson.annotations.SerializedName;
 /**
  * Asks for a run on one player dossier, one post mortem or one review of messages. The app cannot start Claude itself (it runs in a container),
  * so it files a request in data/dossier-requests; tools/dossier_run.py on the host works it off and
- * writes the state back into the same file. Runs cost Claude tokens: the views offer them only to admins,
- * post mortems also to admitted users, see PostmortemGrantService.
+ * writes the state back into the same file. Runs cost Claude tokens: the views offer them only to admins and
+ * admitted users and file them through AiGrantService.
  */
 @Service
 public class DossierRequestService {

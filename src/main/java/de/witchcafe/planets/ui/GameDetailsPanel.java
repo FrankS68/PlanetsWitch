@@ -12,7 +12,6 @@ import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.function.Predicate;
 
 import org.jsoup.Jsoup;
 import org.jsoup.safety.Safelist;
@@ -68,8 +67,8 @@ class GameDetailsPanel extends TabSheet {
 	private final Consumer<GameAnalysis> openAnalysis;
 	/** gets slot and username */
 	private final BiConsumer<Integer, String> openPostmortem;
-	/** for which players a missing post mortem can be requested */
-	private final Predicate<String> canRequest;
+	/** whether a missing post mortem can be requested */
+	private final boolean canRequest;
 	/** button for the player analysis of one player */
 	private final Function<String, Component> playerButton;
 	/** button that creates the player analyses of all these players */
@@ -78,7 +77,7 @@ class GameDetailsPanel extends TabSheet {
 
 	GameDetailsPanel(String gameId, GamesService gamesService, GameAnalysisService analysisService,
 			PlayerMatrixService matrixService, BiConsumer<String, String> openGame, Consumer<GameAnalysis> openAnalysis,
-			BiConsumer<Integer, String> openPostmortem, Predicate<String> canRequest, Function<String, Component> playerButton,
+			BiConsumer<Integer, String> openPostmortem, boolean canRequest, Function<String, Component> playerButton,
 			Function<List<String>, Component> allPlayersButton) {
 		this.gameId = gameId;
 		this.gamesService = gamesService;
@@ -270,7 +269,7 @@ class GameDetailsPanel extends TabSheet {
 				int slot = row.stay().slot();
 				String username = row.stay().username();
 				boolean exists = analysisService.findPostmortem(Long.parseLong(gameId), slot, username).isPresent();
-				return PostmortemPanel.createButton(exists, canRequest.test(username), t("gameDetails.postmortemOf", username),
+				return PostmortemPanel.createButton(exists, canRequest, t("gameDetails.postmortemOf", username),
 						() -> openPostmortem.accept(slot, username));
 			}).setHeader(t("gameDetails.postmortem")).setAutoWidth(true);
 		}

@@ -36,6 +36,8 @@ import com.vaadin.flow.shared.Registration;
 import de.witchcafe.planets.DialogueReview;
 import de.witchcafe.planets.DialogueReview.Finding;
 import de.witchcafe.planets.DialogueReview.Review;
+import de.witchcafe.account.AiGrantService;
+import de.witchcafe.i18n.TextException;
 import de.witchcafe.planets.DossierRequestService;
 import de.witchcafe.planets.DossierRequestService.Request;
 import de.witchcafe.planets.GameAnalysis;
@@ -54,18 +56,19 @@ class DialoguePanel extends VerticalLayout {
 	private final String username;
 	private final GameAnalysisService service;
 	private final DossierRequestService requestService;
-	private final boolean canRequest;
+	private final AiGrantService.Access access;
 	/** the dossier shown, null if there is none yet */
 	private PlayerDeepAnalysis shown;
 	private final VerticalLayout content = new VerticalLayout();
 	/** ends the waiting for the open request, if there is one */
 	private Runnable waiting;
 
-	DialoguePanel(String username, GameAnalysisService service, DossierRequestService requestService, boolean canRequest) {
+	DialoguePanel(String username, GameAnalysisService service, DossierRequestService requestService,
+			AiGrantService.Access access) {
 		this.username = username;
 		this.service = service;
 		this.requestService = requestService;
-		this.canRequest = canRequest;
+		this.access = access;
 		setPadding(false);
 		content.setPadding(false);
 	}
@@ -120,7 +123,7 @@ class DialoguePanel extends VerticalLayout {
 		}
 		Review review = service.findDialogue(game.gameId(), game.slot(), username).map(DialogueReview::review).orElse(null);
 		MessageList list = new MessageList(messages, review == null ? List.of() : review.findings(), strategyTexts(game));
-		if (canRequest) {
+		if (access.mayRequest()) {
 			content.add(createRequestRow(game, review));
 		}
 		if (review != null) {
@@ -156,9 +159,12 @@ class DialoguePanel extends VerticalLayout {
 		showState.run();
 		start.addClickListener(event -> {
 			try {
-				requestService.requestDialogue(game.gameId(), game.slot(), username);
+				access.requestDialogue(game.gameId(), game.slot(), username);
 				showState.run();
 				waitForRequest(game, showState);
+			}
+			catch (TextException exc) {
+				Notification.show(exc.getMessage(), 8000, Notification.Position.MIDDLE);
 			}
 			catch (IOException exc) {
 				Notification.show(t("common.requestNotSaved", exc.getMessage()), 8000, Notification.Position.MIDDLE);
