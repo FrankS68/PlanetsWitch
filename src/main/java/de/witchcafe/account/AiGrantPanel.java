@@ -41,7 +41,8 @@ public class AiGrantPanel extends VerticalLayout {
         add(new H2(t("grant.title")), new Span(t("grant.intro")), grid);
     }
 
-    private void refresh() {
+    /** reads users and entries again */
+    public void refresh() {
         byUser = grants.findAll().stream().collect(Collectors.toMap(AiGrant::getUserId, Function.identity()));
         // admins may anyway, the others cannot log in
         grid.setItems(users.findAllUsers().stream()
