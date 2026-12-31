@@ -14,7 +14,6 @@ import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextField;
 
@@ -36,10 +35,7 @@ public class PlayerLinkPanel extends VerticalLayout {
         this.links = links;
         setPadding(false);
 
-        grid.addColumn(AppUser::getName).setHeader(t("link.admin.user")).setAutoWidth(true);
-        grid.addColumn(AppUser::getProvider).setHeader(t("link.admin.provider")).setAutoWidth(true);
-        grid.addColumn(user -> describe(byUser.get(user.getUserId()))).setHeader(t("link.admin.player")).setAutoWidth(true);
-        grid.addComponentColumn(this::createButtons).setHeader("").setAutoWidth(true);
+        UserColumns.add(grid, t("link.admin.player"), user -> describe(byUser.get(user.getUserId())), this::createButtons);
         grid.setAllRowsVisible(true);
         grid.setEmptyStateText(t("link.admin.empty"));
         refresh();
@@ -58,17 +54,16 @@ public class PlayerLinkPanel extends VerticalLayout {
                 link.getPlayerName(), Texts.date().format(link.getLinkedAt()));
     }
 
-    private HorizontalLayout createButtons(AppUser user) {
+    private List<Button> createButtons(AppUser user) {
         PlayerLink link = byUser.get(user.getUserId());
         Button assign = new Button(t(link == null ? "link.admin.assign" : "link.admin.change"), event -> openAssign(user));
         assign.addThemeVariants(ButtonVariant.LUMO_SMALL);
-        HorizontalLayout buttons = new HorizontalLayout(assign);
-        if (link != null) {
-            Button unlink = new Button(t("link.unlink"), event -> confirmUnlink(user, link));
-            unlink.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_ERROR);
-            buttons.add(unlink);
+        if (link == null) {
+            return List.of(assign);
         }
-        return buttons;
+        Button unlink = new Button(t("link.unlink"), event -> confirmUnlink(user, link));
+        unlink.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_ERROR);
+        return List.of(assign, unlink);
     }
 
     private void openAssign(AppUser user) {

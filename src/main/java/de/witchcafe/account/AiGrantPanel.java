@@ -2,6 +2,7 @@ package de.witchcafe.account;
 
 import static de.witchcafe.i18n.Texts.t;
 
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -31,10 +32,7 @@ public class AiGrantPanel extends VerticalLayout {
         this.grants = grants;
         setPadding(false);
 
-        grid.addColumn(AppUser::getName).setHeader(t("link.admin.user")).setAutoWidth(true);
-        grid.addColumn(AppUser::getProvider).setHeader(t("link.admin.provider")).setAutoWidth(true);
-        grid.addColumn(user -> describe(byUser.get(user.getUserId()))).setHeader(t("grant.state")).setAutoWidth(true);
-        grid.addComponentColumn(this::createButton).setHeader("").setAutoWidth(true);
+        UserColumns.add(grid, t("grant.state"), user -> describe(byUser.get(user.getUserId())), user -> List.of(createButton(user)));
         grid.setAllRowsVisible(true);
         grid.setEmptyStateText(t("grant.empty"));
         refresh();
