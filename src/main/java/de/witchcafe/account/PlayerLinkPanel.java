@@ -46,7 +46,8 @@ public class PlayerLinkPanel extends VerticalLayout {
         add(new H2(t("link.admin.title")), new Span(t("link.admin.intro")), grid);
     }
 
-    private void refresh() {
+    /** reads users and entries again */
+    public void refresh() {
         byUser = links.findAll().stream().collect(Collectors.toMap(PlayerLink::getUserId, Function.identity()));
         List<AppUser> linkable = users.findAllUsers().stream().filter(user -> PlayerLinkService.canLink(user.getUserId())).toList();
         grid.setItems(linkable);
