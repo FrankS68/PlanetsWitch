@@ -21,7 +21,7 @@
 	<properties>
 		<!-- 1.3.0: login with a planets.nu account, 1.6.0/1.7.0: login and admin pages in several languages,
 		     1.8.0: user list filtered by status -->
-		<witch-auth.version>1.9.0</witch-auth.version>
+		<witch-auth.version>1.9.1</witch-auth.version>
 	</properties>
 
 	<dependencies>
